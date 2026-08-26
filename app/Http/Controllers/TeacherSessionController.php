@@ -132,7 +132,7 @@ class TeacherSessionController extends Controller
 
 
     /**
-     * Menyelesaikan teaching session.
+     * Menyelesaikan / submit teaching session.
      */
     public function finish(
         Request $request,
@@ -156,33 +156,33 @@ class TeacherSessionController extends Controller
             );
         }
 
-        // Tidak boleh finish dua kali
+        // Tidak boleh submit dua kali
         if ($classSession->status !== 'ongoing') {
             return back()->with(
                 'error',
-                'Session sudah selesai.'
+                'Session sudah disubmit.'
             );
         }
 
-        // Validasi catatan akhir session
+        // Validasi materi & catatan akhir session
         $validated = $request->validate([
-            'material' => 'nullable|string|max:255',
+            'material' => 'required|string|max:255',
             'notes' => 'nullable|string',
         ]);
 
-        // Selesaikan session
+        // Submit session: update end_time ke waktu submit saat ini (now())
         $classSession->update([
-            'material' => $validated['material'] ?? null,
+            'material' => $validated['material'],
             'notes' => $validated['notes'] ?? null,
             'end_time' => now(),
             'status' => 'completed',
         ]);
 
         return redirect()
-            ->route('teacher.dashboard')
+            ->route('teacher.sessions')
             ->with(
                 'success',
-                'Session berhasil diselesaikan.'
+                'Sesi kelas berhasil di-submit.'
             );
     }
 

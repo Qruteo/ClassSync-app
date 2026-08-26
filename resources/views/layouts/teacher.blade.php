@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
 
@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>
-        @yield('title', 'ClassSync')
+        @yield('title', 'ClassSync - Guru')
     </title>
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -52,9 +52,16 @@
 </head>
 
 
-<body class="bg-slate-100 text-slate-800">
+<body class="bg-slate-100 text-slate-800 antialiased">
 
-<div class="min-h-screen flex">
+<div class="min-h-screen flex relative">
+
+    <!-- MOBILE BACKDROP OVERLAY -->
+    <div
+        id="sidebar-backdrop"
+        onclick="toggleSidebar()"
+        class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden hidden transition-opacity">
+    </div>
 
 
     <!-- ================================================= -->
@@ -62,202 +69,103 @@
     <!-- ================================================= -->
 
     <aside
-        class="fixed lg:static inset-y-0 left-0 z-50
+        class="fixed lg:sticky lg:top-0 h-screen z-50
                w-64 bg-white border-r border-slate-200
                transform -translate-x-full lg:translate-x-0
-               transition-transform duration-300"
+               transition-transform duration-300 flex flex-col justify-between shrink-0"
         id="sidebar">
 
 
-        <!-- ================= LOGO ================= -->
-
-        <div class="h-28 flex items-center px-5 border-b border-slate-200">
-
-            <a
-                href="{{ route('teacher.dashboard') }}"
-                class="flex items-center">
-
-                <img
-                    src="{{ asset('images/classsync-logo.png') }}"
-                    alt="ClassSync"
-                    class="w-52 h-20 object-contain"
-                >
-
-            </a>
-
+        <!-- TOP LOGO & BRAND -->
+        <div class="shrink-0">
+            <div class="h-20 flex items-center px-5 border-b border-slate-200">
+                <a href="{{ route('teacher.dashboard') }}" class="flex items-center">
+                    <img
+                        src="{{ asset('images/classsync-logo.png') }}"
+                        alt="ClassSync Teacher"
+                        class="w-48 h-14 object-contain"
+                        onerror="this.onerror=null; this.src=''; this.insertAdjacentHTML('beforebegin', '<div class=\'flex items-center gap-3\'><div class=\'w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-md\'>C</div><div><span class=\'text-lg font-bold text-slate-900\'>Class<span class=\'text-blue-600\'>Sync</span></span><span class=\'block text-[10px] font-semibold text-blue-600 tracking-wider uppercase\'>Teacher Portal</span></div></div>'); this.remove();"
+                    >
+                </a>
+            </div>
         </div>
 
 
-        <!-- ================= NAVIGATION ================= -->
-
-        <nav class="px-3 py-5 space-y-2">
-
+        <!-- NAVIGATION LIST (SCROLLABLE IF MANY ITEMS) -->
+        <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
 
             <!-- DASHBOARD -->
-
             <a
                 href="{{ route('teacher.dashboard') }}"
-                class="sidebar-link
-                {{ request()->routeIs('teacher.dashboard') ? 'active' : '' }}
-                flex items-center gap-4
-                px-4 py-3 rounded-lg">
-
-                <span class="text-xl">
-                    🏠
-                </span>
-
-                <span class="font-medium">
-                    Dashboard
-                </span>
-
+                class="sidebar-link {{ request()->routeIs('teacher.dashboard') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
+                <span class="text-xl">🏠</span>
+                <span>Dashboard</span>
             </a>
-
 
             <!-- SCAN QR -->
-
             <a
                 href="{{ route('teacher.scan') }}"
-                class="sidebar-link
-                {{ request()->routeIs('teacher.scan') ? 'active' : '' }}
-                flex items-center gap-4
-                px-4 py-3 rounded-lg">
-
-                <span class="text-xl">
-                    📷
-                </span>
-
-                <span class="font-medium">
-                    Scan Class QR
-                </span>
-
+                class="sidebar-link {{ request()->routeIs('teacher.scan') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
+                <span class="text-xl">📷</span>
+                <span>Scan Class QR</span>
             </a>
-
 
             <!-- MY SESSIONS -->
-
             <a
                 href="{{ route('teacher.sessions') }}"
-                class="sidebar-link
-                {{ request()->routeIs('teacher.sessions', 'teacher.session') ? 'active' : '' }}
-                flex items-center gap-4
-                px-4 py-3 rounded-lg">
-
-                <span class="text-xl">
-                    📚
-                </span>
-
-                <span class="font-medium">
-                    My Sessions
-                </span>
-
+                class="sidebar-link {{ request()->routeIs('teacher.sessions', 'teacher.session') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
+                <span class="text-xl">📚</span>
+                <span>My Sessions</span>
             </a>
-
 
             <!-- ATTENDANCE -->
-
             <a
                 href="{{ route('teacher.attendance') }}"
-                class="sidebar-link
-                {{ request()->routeIs('teacher.attendance') ? 'active' : '' }}
-                flex items-center gap-4
-                px-4 py-3 rounded-lg">
-
-                <span class="text-xl">
-                    🕘
-                </span>
-
-                <span class="font-medium">
-                    My Attendance
-                </span>
-
+                class="sidebar-link {{ request()->routeIs('teacher.attendance') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
+                <span class="text-xl">🕘</span>
+                <span>My Attendance</span>
             </a>
-
 
             <!-- SCHEDULE -->
-
             <a
                 href="{{ route('teacher.schedule') }}"
-                class="sidebar-link
-                {{ request()->routeIs('teacher.schedule') ? 'active' : '' }}
-                flex items-center gap-4
-                px-4 py-3 rounded-lg">
-
-                <span class="text-xl">
-                    📅
-                </span>
-
-                <span class="font-medium">
-                    Schedule
-                </span>
-
+                class="sidebar-link {{ request()->routeIs('teacher.schedule') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
+                <span class="text-xl">📅</span>
+                <span>Schedule</span>
             </a>
 
-
             <!-- PROFILE -->
-
             <a
                 href="{{ route('teacher.profile') }}"
-                class="sidebar-link
-                {{ request()->routeIs('teacher.profile') ? 'active' : '' }}
-                flex items-center gap-4
-                px-4 py-3 rounded-lg">
-
-                <span class="text-xl">
-                    👤
-                </span>
-
-                <span class="font-medium">
-                    Profile
-                </span>
-
+                class="sidebar-link {{ request()->routeIs('teacher.profile') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
+                <span class="text-xl">👤</span>
+                <span>Profile</span>
             </a>
 
         </nav>
 
 
-        <!-- ================= LOGOUT ================= -->
-
-        <div
-            class="absolute bottom-0 left-0 right-0
-                   p-4 border-t border-slate-200">
-
-            <form
-                method="POST"
-                action="{{ route('logout') }}">
-
+        <!-- FIXED LOGOUT BUTTON AT BOTTOM LEFT -->
+        <div class="p-4 border-t border-slate-200 shrink-0 bg-white">
+            <form method="POST" action="{{ route('logout') }}">
                 @csrf
-
                 <button
                     type="submit"
-                    class="w-full flex items-center gap-4
-                           px-4 py-3 rounded-lg
-                           text-slate-600
-                           hover:bg-red-50
-                           hover:text-red-600
-                           transition">
-
-                    <span class="text-xl">
-                        🚪
-                    </span>
-
-                    <span class="font-medium">
-                        Logout
-                    </span>
-
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 transition">
+                    <span class="text-xl">🚪</span>
+                    <span>Logout</span>
                 </button>
-
             </form>
-
         </div>
 
     </aside>
 
 
     <!-- ================================================= -->
-    <!-- MAIN -->
+    <!-- MAIN CONTENT -->
     <!-- ================================================= -->
 
-    <div class="flex-1 min-w-0">
+    <div class="flex-1 min-w-0 flex flex-col">
 
 
         <!-- ================= TOPBAR ================= -->
@@ -265,15 +173,13 @@
         <header
             class="h-16 bg-white
                    border-b border-slate-200
-                   flex items-center
-                   px-6 lg:px-8">
+                   flex items-center justify-between
+                   px-6 lg:px-8 sticky top-0 z-30 shadow-sm shrink-0">
 
 
             <div class="flex items-center gap-4">
 
-
                 <!-- MOBILE BUTTON -->
-
                 <button
                     onclick="toggleSidebar()"
                     class="lg:hidden
@@ -281,21 +187,30 @@
                            rounded-lg
                            bg-slate-100
                            flex items-center
-                           justify-center">
-
+                           justify-center text-lg font-bold">
                     ☰
-
                 </button>
 
-
                 <!-- PAGE TITLE -->
-
-                <span class="text-sm text-slate-500">
-
+                <span class="text-sm font-semibold text-slate-700">
                     @yield('page-title', 'Dashboard')
-
                 </span>
 
+            </div>
+
+            <!-- TEACHER BADGE -->
+            <div class="flex items-center gap-3">
+                <div class="hidden sm:block text-right">
+                    <p class="text-sm font-semibold text-slate-800 leading-tight">
+                        {{ Auth::user()->name ?? 'Guru' }}
+                    </p>
+                    <p class="text-xs text-blue-600 font-medium">
+                        Pengajar
+                    </p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm font-bold shadow-sm">
+                    {{ strtoupper(substr(Auth::user()->name ?? 'G', 0, 1)) }}
+                </div>
             </div>
 
         </header>
@@ -303,7 +218,7 @@
 
         <!-- ================= CONTENT ================= -->
 
-        <main class="p-6 lg:p-8">
+        <main class="p-6 lg:p-8 flex-1">
 
             @yield('content')
 
@@ -315,18 +230,19 @@
 
 
 <!-- ================================================= -->
-<!-- MOBILE SIDEBAR -->
+<!-- MOBILE SIDEBAR SCRIPT -->
 <!-- ================================================= -->
 
 <script>
 
     function toggleSidebar() {
-
-        const sidebar =
-            document.getElementById('sidebar');
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
 
         sidebar.classList.toggle('-translate-x-full');
-
+        if (backdrop) {
+            backdrop.classList.toggle('hidden');
+        }
     }
 
 </script>

@@ -59,7 +59,7 @@ class TeacherScanController extends Controller
 
 
         // =================================================
-        // 2. CARI JADWAL GURU UNTUK KELAS TERSEBUT
+        // 2. CARI JADWAL GURU UNTUK KELAS TERSEBUT HARI INI
         // =================================================
 
         $dayMap = [
@@ -73,7 +73,7 @@ class TeacherScanController extends Controller
         ];
         $todayIndo = $dayMap[now()->format('l')] ?? now()->format('l');
 
-        $schedule = Schedule::with([
+        $schedules = Schedule::with([
             'classRoom',
             'subject',
         ])
@@ -83,9 +83,9 @@ class TeacherScanController extends Controller
             $query->where('day', $todayIndo)
                   ->orWhere('day', now()->format('l'));
         })
-        ->first();
+        ->get();
 
-        if (!$schedule) {
+        if ($schedules->isEmpty()) {
             return back()
                 ->with(
                     'error',
@@ -95,45 +95,45 @@ class TeacherScanController extends Controller
 
 
         // =================================================
-        // 3. TENTUKAN WAKTU JADWAL
+        // 3. CARI JADWAL YANG COCOK WAKTU SAAT INI (TOLERANSI 15 MENIT)
         // =================================================
-
-        $today = now()->toDateString();
-
-        $startTime = Carbon::parse(
-            $today . ' ' . $schedule->start_time
-        );
-
-        $endTime = Carbon::parse(
-            $today . ' ' . $schedule->end_time
-        );
 
         $now = now();
+        $today = $now->toDateString();
+        $toleranceMinutes = 15; // Boleh scan 15 menit sebelum kelas mulai
 
+        $schedule = null;
+        $endTime = null;
 
-        // =================================================
-        // 4. CEK JADWAL BELUM DIMULAI
-        // =================================================
+        foreach ($schedules as $item) {
+            $itemStartTime = Carbon::parse($today . ' ' . $item->start_time)->subMinutes($toleranceMinutes);
+            $itemEndTime = Carbon::parse($today . ' ' . $item->end_time);
 
-        if ($now->lt($startTime)) {
-            return back()
-                ->with(
-                    'error',
-                    'Session belum bisa dimulai. Jadwal belum masuk.'
-                );
+            if ($now->gte($itemStartTime) && $now->lt($itemEndTime)) {
+                $schedule = $item;
+                $endTime = $itemEndTime;
+                break;
+            }
         }
 
+        if (!$schedule) {
+            $firstUpcoming = $schedules
+                ->map(fn($item) => Carbon::parse($today . ' ' . $item->start_time))
+                ->filter(fn($time) => $now->lt($time))
+                ->sort()
+                ->first();
 
-        // =================================================
-        // 5. CEK JADWAL SUDAH SELESAI
-        // =================================================
-
-        if ($endTime->lte($now)) {
-            return back()
-                ->with(
+            if ($firstUpcoming) {
+                return back()->with(
                     'error',
-                    'Jadwal ini sudah melewati waktu selesai.'
+                    'Session belum bisa dimulai. Jadwal terdekat jam ' . $firstUpcoming->format('H:i') . '.'
                 );
+            }
+
+            return back()->with(
+                'error',
+                'Jadwal Anda untuk kelas ini hari ini sudah selesai.'
+            );
         }
 
 
