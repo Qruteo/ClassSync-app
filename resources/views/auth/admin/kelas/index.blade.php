@@ -167,7 +167,7 @@
                                         {{ $class->qr_token }}
                                     </code>
                                     <a
-                                        href="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={{ urlencode($class->qr_token) }}"
+                                        href="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=25&data={{ urlencode($class->qr_token) }}"
                                         target="_blank"
                                         title="Buka QR Code Image"
                                         class="px-2 py-1 text-xs bg-emerald-100 text-emerald-700 font-semibold rounded hover:bg-emerald-200 transition"
