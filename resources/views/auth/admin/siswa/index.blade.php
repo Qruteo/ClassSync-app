@@ -29,14 +29,25 @@
         </div>
 
 
-        <a
-            href="{{ route('admin.siswa.create') }}"
-            class="bg-blue-600 hover:bg-blue-700
-                   text-white px-5 py-2.5 rounded-lg
-                   transition"
-        >
-            + Tambah Siswa
-        </a>
+        <div class="flex items-center gap-3">
+            <a
+                href="{{ route('admin.import.index', ['type' => 'siswa']) }}"
+                class="bg-emerald-600 hover:bg-emerald-700
+                       text-white px-4 py-2.5 rounded-lg font-medium
+                       flex items-center gap-2 transition text-sm"
+            >
+                <span>📤</span> Import Excel
+            </a>
+
+            <a
+                href="{{ route('admin.siswa.create') }}"
+                class="bg-blue-600 hover:bg-blue-700
+                       text-white px-5 py-2.5 rounded-lg font-medium
+                       transition text-sm"
+            >
+                + Tambah Siswa
+            </a>
+        </div>
 
     </div>
 

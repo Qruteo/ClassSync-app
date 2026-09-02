@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminExportController;
+use App\Http\Controllers\AdminImportController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Auth\RegisteredUserController;
@@ -153,6 +154,15 @@ Route::middleware(['auth'])
         */
         Route::get('/absensi', [AdminDashboardController::class, 'absensi'])->name('absensi');
         Route::get('/absensi/export', [AdminDashboardController::class, 'absensiExport'])->name('absensi.export');
+
+        /*
+        | IMPORT DATA (EXCEL / CSV)
+        */
+        Route::get('/import', [AdminImportController::class, 'index'])->name('import.index');
+        Route::get('/import/template/{type}', [AdminImportController::class, 'downloadTemplate'])->name('import.template');
+        Route::post('/import/parse', [AdminImportController::class, 'parse'])->name('import.parse');
+        Route::get('/import/preview/{batchId}', [AdminImportController::class, 'preview'])->name('import.preview');
+        Route::post('/import/confirm', [AdminImportController::class, 'confirm'])->name('import.confirm');
 
     });
 

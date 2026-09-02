@@ -29,27 +29,76 @@
             max-width: 450px;
         }
 
-        /* ICON CHECK */
-        .check-icon {
-            width: 58px;
-            height: 58px;
-            border-radius: 50%;
-            background: #2864df;
-            margin: 0 auto 27px;
+        /* BRAND LOGO HEADER */
+        .brand-header {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 24px;
+        }
 
+        .brand-logo-img {
+            max-width: 220px;
+            max-height: 65px;
+            object-fit: contain;
+            filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.08));
+            transition: transform 0.2s ease;
+        }
+
+        .brand-logo-img:hover {
+            transform: scale(1.03);
+        }
+
+        .brand-fallback {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #ffffff;
+            padding: 10px 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 14px rgba(40, 100, 223, 0.14);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 22px;
             display: flex;
             align-items: center;
             justify-content: center;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
         }
 
-        .check-icon::after {
-            content: "";
-            width: 22px;
-            height: 12px;
-            border-left: 5px solid white;
-            border-bottom: 5px solid white;
-            transform: rotate(-45deg);
-            margin-top: -5px;
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+        }
+
+        .brand-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.1;
+            letter-spacing: -0.5px;
+        }
+
+        .brand-title span {
+            color: #2563eb;
+        }
+
+        .brand-subtitle {
+            font-size: 10px;
+            font-weight: 700;
+            color: #2563eb;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            margin-top: 2px;
         }
 
         /* CARD */
@@ -112,7 +161,7 @@
             justify-content: center;
 
             cursor: pointer;
-            transition: 0.2s ease;
+            transition: background 0.2s ease-out, border-color 0.1s ease-out;
             background: #fff;
         }
 
@@ -282,8 +331,24 @@
 
 <div class="login-wrapper">
 
-    <!-- ICON CHECK -->
-    <div class="check-icon"></div>
+    <!-- BRAND LOGO HEADER -->
+    <div class="brand-header">
+        <a href="{{ route('home') }}" style="text-decoration: none;">
+            <img
+                src="{{ asset('images/classsync-logo.png') }}"
+                alt="ClassSync"
+                class="brand-logo-img"
+                onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            >
+            <div class="brand-fallback" style="display: none;">
+                <div class="brand-icon">C</div>
+                <div class="brand-text">
+                    <span class="brand-title">Class<span>Sync</span></span>
+                    <span class="brand-subtitle">Smart Attendance</span>
+                </div>
+            </div>
+        </a>
+    </div>
 
     <!-- LOGIN CARD -->
     <div class="login-card">

@@ -18,13 +18,20 @@
             </p>
         </div>
 
-        <a href="{{ route('admin.jadwal.create') }}"
-           class="bg-blue-600 hover:bg-blue-700
-                  text-white px-5 py-2.5 rounded-lg">
+        <div class="flex items-center gap-3">
+            <a href="{{ route('admin.import.index', ['type' => 'schedule']) }}"
+               class="bg-emerald-600 hover:bg-emerald-700
+                      text-white px-4 py-2.5 rounded-lg font-medium
+                      flex items-center gap-2 transition text-sm">
+                <span>🗓️</span> Import Schedule
+            </a>
 
-            + Tambah Jadwal
-
-        </a>
+            <a href="{{ route('admin.jadwal.create') }}"
+               class="bg-blue-600 hover:bg-blue-700
+                      text-white px-5 py-2.5 rounded-lg font-medium transition text-sm">
+                + Tambah Jadwal
+            </a>
+        </div>
 
     </div>
 

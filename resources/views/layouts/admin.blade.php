@@ -140,6 +140,14 @@
                     <span>Rekap Absensi</span>
                 </a>
 
+                <!-- IMPORT DATA -->
+                <a
+                    href="{{ route('admin.import.index') }}"
+                    class="sidebar-link {{ request()->routeIs('admin.import*') ? 'active' : '' }} flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm">
+                    <span class="text-xl">📤</span>
+                    <span>Import Data</span>
+                </a>
+
                 <!-- EXPORT DATA -->
                 @if(Route::has('admin.export'))
                 <a
