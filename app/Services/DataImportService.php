@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\ClassRoom;
 use App\Models\Subject;
@@ -190,6 +191,13 @@ class DataImportService
             ];
         }
 
+        if (count($parsed['rows']) > 2500) {
+            return [
+                'status' => 'error',
+                'message' => 'Jumlah baris file Excel melebihi batas maksimal (2.500 baris per file). Silakan bagi file Anda menjadi beberapa bagian.',
+            ];
+        }
+
         $headers = $parsed['headers'];
         $headerErrors = $this->validateHeaders($type, $headers);
         if (!empty($headerErrors)) {
@@ -212,11 +220,11 @@ class DataImportService
         $seenKeys = [];
 
         // Pre-fetch reference data for validation
-        $teachersMap = Teacher::with('user')->get()->keyBy(fn($t) => strtoupper($t->teacher_code));
-        $classesMap = ClassRoom::all()->keyBy(fn($c) => strtoupper($c->name));
-        $existingUsersEmail = User::pluck('id', 'email')->mapWithKeys(fn($id, $e) => [strtolower($e) => $id])->all();
-        $existingUsersNis = User::whereNotNull('nis')->pluck('id', 'nis')->mapWithKeys(fn($id, $n) => [strtoupper($n) => $id])->all();
-        $existingSubjects = Subject::pluck('id', 'name')->mapWithKeys(fn($id, $n) => [strtoupper($n) => $id])->all();
+        $teachersMap = Teacher::with('user')->get()->keyBy(fn($t) => strtoupper(trim($t->teacher_code)));
+        $classesMap = ClassRoom::all()->keyBy(fn($c) => strtoupper(trim($c->name)));
+        $existingUsersEmail = User::pluck('id', 'email')->mapWithKeys(fn($id, $e) => [strtolower(trim($e)) => $id])->all();
+        $existingUsersNis = User::whereNotNull('nis')->pluck('id', 'nis')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
+        $existingSubjects = Subject::pluck('id', 'name')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
 
         // Time slots generation for schedule
         $day = $options['day'] ?? 'Senin';
@@ -449,7 +457,7 @@ class DataImportService
     {
         $duration = ($mode === 'insidentil_30') ? 30 : 40;
         $slots = [];
-        $current = strtotime($startTime);
+        $current = strtotime($startTime) ?: strtotime('07:00');
 
         for ($i = 1; $i <= 10; $i++) {
             $startStr = date('H:i', $current);
@@ -523,8 +531,15 @@ class DataImportService
                             if (!empty($data['password'])) $user->password = bcrypt($data['password']);
                             $user->save();
 
+                            if (!empty($data['nis'])) {
+                                Student::updateOrCreate(['user_id' => $user->id], ['nis' => $data['nis']]);
+                            }
+
                             if (!empty($data['kelas'])) {
-                                $classObj = ClassRoom::firstOrCreate(['name' => $data['kelas']]);
+                                $classObj = ClassRoom::firstOrCreate(
+                                    ['name' => $data['kelas']],
+                                    ['qr_token' => (string) Str::uuid()]
+                                );
                                 $user->classes()->sync([$classObj->id]);
                             }
                             $report['updated']++;
@@ -540,12 +555,15 @@ class DataImportService
                             'role' => 'siswa',
                         ]);
 
+                        if (!empty($data['nis'])) {
+                            Student::updateOrCreate(['user_id' => $user->id], ['nis' => $data['nis']]);
+                        }
+
                         if (!empty($data['kelas'])) {
-                            $classObj = ClassRoom::firstOrCreate([
-                                'name' => $data['kelas'],
-                            ], [
-                                'qr_token' => (string) Str::uuid(),
-                            ]);
+                            $classObj = ClassRoom::firstOrCreate(
+                                ['name' => $data['kelas']],
+                                ['qr_token' => (string) Str::uuid()]
+                            );
                             $user->classes()->sync([$classObj->id]);
                         }
                         $report['inserted']++;
@@ -627,7 +645,12 @@ class DataImportService
                 } elseif ($type === 'schedule') {
                     $kelasStr = $data['kelas'];
                     $day = $data['day'];
-                    $classObj = ClassRoom::firstOrCreate(['name' => $kelasStr], ['qr_token' => (string) Str::uuid()]);
+                    $classObj = ClassRoom::firstOrCreate(
+                        ['name' => $kelasStr],
+                        ['qr_token' => (string) Str::uuid()]
+                    );
+
+                    $hasExisting = Schedule::where('class_id', $classObj->id)->where('day', $day)->exists();
 
                     if ($duplicateStrategy === 'update') {
                         Schedule::where('class_id', $classObj->id)->where('day', $day)->delete();
@@ -647,7 +670,11 @@ class DataImportService
                     }
 
                     if ($addedCount > 0) {
-                        $report['inserted'] += $addedCount;
+                        if ($hasExisting && $duplicateStrategy === 'update') {
+                            $report['updated']++;
+                        } else {
+                            $report['inserted']++;
+                        }
                     }
                 }
             }
