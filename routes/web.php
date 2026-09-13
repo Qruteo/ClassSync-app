@@ -156,6 +156,12 @@ Route::middleware(['auth'])
         Route::get('/absensi/export', [AdminDashboardController::class, 'absensiExport'])->name('absensi.export');
 
         /*
+        | MONITORING KEHADIRAN GURU (REAL-TIME & HISTORICAL)
+        */
+        Route::get('/monitoring', [AdminDashboardController::class, 'monitoring'])->name('monitoring');
+        Route::get('/monitoring/data', [AdminDashboardController::class, 'monitoringData'])->name('monitoring.data');
+
+        /*
         | IMPORT DATA (EXCEL / CSV)
         */
         Route::get('/import', [AdminImportController::class, 'index'])->name('import.index');

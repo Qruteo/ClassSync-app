@@ -127,11 +127,19 @@
                         </span>
 
                         <span>
-                            Menunggu kamera...
+                            Menghubungkan kamera...
                         </span>
 
                     </div>
 
+                </div>
+
+                <!-- ALTERNATIVE: UPLOAD QR IMAGE -->
+                <div class="mt-3 text-center">
+                    <label for="qr-file-input" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition border border-slate-300 shadow-xs">
+                        <span>📁</span> Unggah Foto / Screenshot QR
+                    </label>
+                    <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="onFileSelected(this)">
                 </div>
 
 
@@ -369,202 +377,191 @@
 </div>
 
 
-<!-- QR SCANNER LIBRARY -->
-
-<script src="https://unpkg.com/html5-qrcode"></script>
-
+<!-- QR SCANNER LIBRARY (LOCAL FIRST, CDN FALLBACK) -->
+<script src="{{ asset('js/html5-qrcode.min.js') }}"></script>
+<script>
+    if (typeof Html5Qrcode === 'undefined') {
+        document.write('<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"><\/script>');
+    }
+</script>
 
 <script>
-
     document.addEventListener('DOMContentLoaded', function () {
-
         const status = document.getElementById('scan-status');
+        let isSubmitting = false;
 
         function setStatus(message, type = 'normal') {
-
             let classes = '';
-
             if (type === 'success') {
-
-                classes =
-                    'bg-green-50 text-green-700';
-
+                classes = 'bg-green-50 text-green-700';
             } else if (type === 'error') {
-
-                classes =
-                    'bg-red-50 text-red-700';
-
+                classes = 'bg-red-50 text-red-700';
             } else {
-
-                classes =
-                    'bg-blue-50 text-blue-700';
-
+                classes = 'bg-blue-50 text-blue-700';
             }
 
-            status.innerHTML = `
-                <div
-                    class="inline-flex items-center gap-2
-                           px-4 py-2 rounded-full
-                           text-sm font-medium
-                           ${classes}">
-
-                    <span>📷</span>
-
-                    <span>${message}</span>
-
-                </div>
-            `;
-
+            if (status) {
+                status.innerHTML = `
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${classes}">
+                        <span>📷</span>
+                        <span>${message}</span>
+                    </div>
+                `;
+            }
         }
 
-
         function onScanSuccess(decodedText) {
+            if (isSubmitting) {
+                return;
+            }
+            isSubmitting = true;
 
-            setStatus(
-                'QR berhasil dibaca. Memproses...',
-                'success'
-            );
+            setStatus('QR berhasil dibaca. Memproses...', 'success');
 
-
-            /*
-             * Hentikan scanner setelah QR berhasil dibaca.
-             */
-
+            // Hentikan scanner setelah QR berhasil dibaca
             if (window.html5QrCode) {
-
-                window.html5QrCode.stop()
-                    .catch(function () {});
-
+                try {
+                    window.html5QrCode.stop().catch(function () {});
+                } catch (e) {}
             }
 
-
-            /*
-             * Kirim hasil QR ke Laravel.
-             */
-
+            // Kirim hasil QR ke Laravel
             const form = document.createElement('form');
-
             form.method = 'POST';
-
-            form.action =
-                "{{ route('teacher.scan.validate') }}";
-
+            form.action = "{{ route('teacher.scan.validate') }}";
 
             const csrf = document.createElement('input');
-
             csrf.type = 'hidden';
-
             csrf.name = '_token';
-
-            csrf.value =
-                "{{ csrf_token() }}";
-
+            csrf.value = "{{ csrf_token() }}";
 
             const qrData = document.createElement('input');
-
             qrData.type = 'hidden';
-
             qrData.name = 'qr_token';
-
             qrData.value = decodedText;
 
-
             form.appendChild(csrf);
-
             form.appendChild(qrData);
-
             document.body.appendChild(form);
 
             form.submit();
-
         }
-
 
         function onScanFailure(error) {
-
-            /*
-             * Jangan tampilkan error setiap frame.
-             * html5-qrcode memang akan memanggil fungsi
-             * ini ketika QR belum terbaca.
-             */
-
+            // Biarkan kosong agar tidak membebani log per frame
         }
 
+        // Handler untuk upload file gambar QR
+        window.onFileSelected = function(input) {
+            if (!input.files || input.files.length === 0) return;
+            const file = input.files[0];
+            setStatus('Membaca QR dari gambar...', 'normal');
 
-        window.html5QrCode =
-            new Html5Qrcode("reader");
+            if (!window.html5QrCode) {
+                window.html5QrCode = new Html5Qrcode("reader");
+            }
 
+            window.html5QrCode.scanFile(file, true)
+                .then(function(decodedText) {
+                    onScanSuccess(decodedText);
+                })
+                .catch(function(err) {
+                    console.error('File scan error:', err);
+                    setStatus('QR Code tidak terdeteksi pada gambar. Pastikan gambar jelas.', 'error');
+                });
+        };
+
+        // Inisialisasi scanner
+        window.html5QrCode = new Html5Qrcode("reader");
 
         const config = {
-
             fps: 10,
-
             qrbox: {
                 width: 250,
                 height: 250
             }
-
         };
 
+        function startScannerWith(cameraConfig) {
+            return window.html5QrCode.start(
+                cameraConfig,
+                config,
+                onScanSuccess,
+                onScanFailure
+            );
+        }
+
+        // Cek perangkat kamera
+        if (typeof Html5Qrcode === 'undefined') {
+            setStatus('Library QR Scanner gagal dimuat. Periksa koneksi internet.', 'error');
+            return;
+        }
 
         Html5Qrcode.getCameras()
             .then(function (devices) {
-
                 if (!devices || devices.length === 0) {
-
-                    setStatus(
-                        'Kamera tidak ditemukan.',
-                        'error'
-                    );
-
+                    // Coba fallback langsung ke facingMode
+                    setStatus('Mencoba menghubungkan kamera...');
+                    startScannerWith({ facingMode: "environment" })
+                        .catch(function() {
+                            return startScannerWith({ facingMode: "user" });
+                        })
+                        .then(function() {
+                            setStatus('Arahkan kamera ke QR Code kelas.');
+                        })
+                        .catch(function(err) {
+                            console.error('Camera fallback error:', err);
+                            setStatus('Kamera tidak ditemukan. Pastikan izin kamera telah diberikan.', 'error');
+                        });
                     return;
-
                 }
 
+                // Pilih kamera belakang jika ada (untuk HP), atau kamera pertama (untuk laptop/PC webcam)
+                let selectedCameraId = devices[0].id;
+                for (let i = 0; i < devices.length; i++) {
+                    const label = (devices[i].label || '').toLowerCase();
+                    if (label.includes('back') || label.includes('rear') || label.includes('environment')) {
+                        selectedCameraId = devices[i].id;
+                        break;
+                    }
+                }
 
-                setStatus(
-                    'Arahkan kamera ke QR Code kelas.'
-                );
+                setStatus('Menghubungkan kamera...');
 
-
-                window.html5QrCode.start(
-
-                    {
-                        facingMode: "environment"
-                    },
-
-                    config,
-
-                    onScanSuccess,
-
-                    onScanFailure
-
-                ).catch(function (error) {
-
-                    console.error(error);
-
-                    setStatus(
-                        'Kamera tidak dapat digunakan. Pastikan izin kamera diberikan.',
-                        'error'
-                    );
-
-                });
-
+                startScannerWith(selectedCameraId)
+                    .then(function() {
+                        setStatus('Arahkan kamera ke QR Code kelas.');
+                    })
+                    .catch(function (error) {
+                        console.warn('Gagal membuka kamera dengan ID, mencoba constraint umum...', error);
+                        startScannerWith({ facingMode: "environment" })
+                            .catch(function() {
+                                return startScannerWith({ facingMode: "user" });
+                            })
+                            .then(function() {
+                                setStatus('Arahkan kamera ke QR Code kelas.');
+                            })
+                            .catch(function(err2) {
+                                console.error('Final camera start error:', err2);
+                                setStatus('Kamera tidak dapat digunakan. Pastikan izin kamera aktif pada browser.', 'error');
+                            });
+                    });
             })
-
             .catch(function (error) {
-
-                console.error(error);
-
-                setStatus(
-                    'Tidak dapat mengakses kamera.',
-                    'error'
-                );
-
+                console.warn('getCameras error, mencoba akses langsung:', error);
+                startScannerWith({ facingMode: "environment" })
+                    .catch(function() {
+                        return startScannerWith({ facingMode: "user" });
+                    })
+                    .then(function() {
+                        setStatus('Arahkan kamera ke QR Code kelas.');
+                    })
+                    .catch(function(err) {
+                        console.error('Direct access error:', err);
+                        setStatus('Tidak dapat mengakses kamera. Pastikan izin kamera diizinkan di pengaturan browser.', 'error');
+                    });
             });
-
     });
-
 </script>
 
 @endsection

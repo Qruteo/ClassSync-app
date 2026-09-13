@@ -1,0 +1,627 @@
+@extends('layouts.admin')
+
+@section('title', 'Monitoring Kehadiran Guru | ClassSync')
+@section('page-title', 'Monitoring Kehadiran Guru')
+
+@section('content')
+<div class="space-y-6">
+
+    <!-- ================= TOP HEADER & SYNC BAR ================= -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold">
+                    📡
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900">
+                        Monitoring Kehadiran & Aktivitas Guru
+                    </h1>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Pemantauan real-time kelas yang sedang berlangsung serta rekap data historis pengajaran.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- AUTO REFRESH CONTROLS (VPS RESOURCE FRIENDLY) -->
+        <div class="flex flex-wrap items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+            <div class="flex items-center gap-2">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span id="live-pulse" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span id="live-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span id="sync-status" class="font-semibold text-slate-700">Auto-sync Aktif</span>
+            </div>
+
+            <div class="h-4 w-px bg-slate-300 hidden sm:block"></div>
+
+            <!-- INTERVAL SELECT -->
+            <div class="flex items-center gap-1.5">
+                <label for="refresh-interval" class="text-slate-500">Interval:</label>
+                <select id="refresh-interval" onchange="changeInterval()" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    <option value="15">15 dtk</option>
+                    <option value="30" selected>30 dtk</option>
+                    <option value="60">60 dtk</option>
+                    <option value="pause">Jeda (Off)</option>
+                </select>
+            </div>
+
+            <!-- COUNTDOWN TIMER BADGE -->
+            <span id="timer-badge" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-700 font-mono font-bold">
+                --s
+            </span>
+
+            <!-- MANUAL REFRESH BUTTON -->
+            <button
+                type="button"
+                onclick="manualRefresh()"
+                id="btn-refresh"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold rounded-lg shadow-xs transition">
+                <span id="btn-refresh-icon">🔄</span>
+                <span>Refresh</span>
+            </button>
+        </div>
+    </div>
+
+
+    <!-- ================= KPI CARDS ================= -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- ONGOING REALTIME -->
+        <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-5 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sedang Mengajar
+                    </p>
+                    <p id="kpi-ongoing" class="text-3xl font-extrabold text-slate-900 mt-2">
+                        0
+                    </p>
+                    <p class="text-xs text-slate-400 mt-1">Guru di ruang kelas saat ini</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl">
+                    👨‍🏫
+                </div>
+            </div>
+        </div>
+
+        <!-- COMPLETED TODAY -->
+        <div class="bg-white rounded-2xl border border-blue-100 shadow-sm p-5 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-blue-500"></div>
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-600">
+                        Selesai Hari Ini
+                    </p>
+                    <p id="kpi-completed" class="text-3xl font-extrabold text-slate-900 mt-2">
+                        0
+                    </p>
+                    <p class="text-xs text-slate-400 mt-1">Sesi telah disubmit</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl">
+                    ✓
+                </div>
+            </div>
+        </div>
+
+        <!-- LATE / MISSED TODAY -->
+        <div class="bg-white rounded-2xl border border-amber-100 shadow-sm p-5 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-500"></div>
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">
+                        Terlambat / Belum Masuk
+                    </p>
+                    <p id="kpi-late" class="text-3xl font-extrabold text-slate-900 mt-2">
+                        0
+                    </p>
+                    <p class="text-xs text-slate-400 mt-1">Perlu perhatian piket</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl">
+                    ⚠️
+                </div>
+            </div>
+        </div>
+
+        <!-- TOTAL JADWAL TODAY -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-slate-400"></div>
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Total Jadwal Hari Ini
+                    </p>
+                    <p id="kpi-total-today" class="text-3xl font-extrabold text-slate-900 mt-2">
+                        0
+                    </p>
+                    <p class="text-xs text-slate-400 mt-1">Seluruh sesi terjadwal</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-slate-50 text-slate-600 flex items-center justify-center text-2xl">
+                    📅
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ================= FILTER & SEARCH BAR ================= -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- FILTER HARI -->
+            <div>
+                <label for="filter-day" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                    Filter Hari / Waktu
+                </label>
+                <select
+                    id="filter-day"
+                    onchange="applyFilters()"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <option value="today" selected>⭐ Hari Ini (Real-time)</option>
+                    <option value="all">Semua Hari (Histori Lengkap)</option>
+                    @foreach($days as $day)
+                        <option value="{{ $day }}">{{ $day }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <!-- FILTER KELAS -->
+            <div>
+                <label for="filter-class" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                    Filter Kelas
+                </label>
+                <select
+                    id="filter-class"
+                    onchange="applyFilters()"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <option value="all" selected>Semua Kelas</option>
+                    @foreach($classes as $c)
+                        <option value="{{ $c->id }}">{{ $c->name }} ({{ $c->room ?? 'Ruang Kelas' }})</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <!-- FILTER STATUS -->
+            <div>
+                <label for="filter-status" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                    Status Kehadiran
+                </label>
+                <select
+                    id="filter-status"
+                    onchange="applyFilters()"
+                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <option value="all" selected>Semua Status</option>
+                    <option value="ongoing">🟢 Sedang Mengajar</option>
+                    <option value="completed">🔵 Sudah Selesai</option>
+                    <option value="late">🟡 Sudah Selesai • Terlambat</option>
+                    <option value="missed_pending">🔴 Tidak Absen Sama Sekali / Belum Absen</option>
+                </select>
+            </div>
+
+            <!-- SEARCH GURU / MAPEL -->
+            <div>
+                <label for="search-input" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                    Cari Guru / Mapel
+                </label>
+                <div class="relative">
+                    <input
+                        type="text"
+                        id="search-input"
+                        oninput="debounceSearch()"
+                        placeholder="Ketik nama guru / mapel..."
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                    />
+                    <span class="absolute left-3 top-3 text-slate-400 text-sm">🔍</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ================= UNIFIED REAL-TIME & HISTORICAL TABLE ================= -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/70">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <span>📋</span> Tabel Presensi & Monitoring Mengajar Guru
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Menampilkan gabungan data sesi real-time dan histori pengajaran
+                </p>
+            </div>
+
+            <div class="text-xs text-slate-500 font-medium flex items-center gap-2">
+                <span id="rows-count-badge" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">0 data</span>
+                <span>•</span>
+                <span id="last-sync-time">Terakhir sync: --:--:--</span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-semibold tracking-wider border-b border-slate-200">
+                    <tr>
+                        <th class="px-5 py-3.5">Status & Tipe</th>
+                        <th class="px-5 py-3.5">Tanggal / Hari</th>
+                        <th class="px-5 py-3.5">Guru</th>
+                        <th class="px-5 py-3.5">Kelas & Ruang</th>
+                        <th class="px-5 py-3.5">Mata Pelajaran</th>
+                        <th class="px-5 py-3.5">Jadwal</th>
+                        <th class="px-5 py-3.5">Waktu Masuk</th>
+                        <th class="px-5 py-3.5">Waktu Submit</th>
+                        <th class="px-5 py-3.5">Presensi Siswa</th>
+                        <th class="px-5 py-3.5 text-center">Aksi</th>
+                    </tr>
+                </thead>
+
+                <tbody id="monitoring-table-body" class="divide-y divide-slate-100">
+                    <!-- SKELETON / LOADING ROW -->
+                    <tr>
+                        <td colspan="10" class="px-6 py-12 text-center text-slate-500">
+                            <div class="inline-flex items-center gap-3">
+                                <span class="animate-spin text-xl">⏳</span>
+                                <span class="font-medium">Memuat data monitoring...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- ================= DETAIL MODAL ================= -->
+<div id="detail-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden transform transition-all">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                <span>📚</span> Detail Sesi Pembelajaran
+            </h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-lg">
+                ✕
+            </button>
+        </div>
+
+        <div class="p-6 space-y-4 text-sm" id="modal-body-content">
+            <!-- Injected via JS -->
+        </div>
+
+        <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end">
+            <button onclick="closeModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl text-xs transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    // State management
+    let refreshSeconds = 30;
+    let countdown = 30;
+    let intervalId = null;
+    let countdownId = null;
+    let isFetching = false;
+    let currentData = [];
+    let searchDebounceTimeout = null;
+
+    const dataUrl = "{{ route('admin.monitoring.data') }}";
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        fetchMonitoringData();
+        startTimer();
+
+        // VPS OPTIMIZATION: Pause auto-refresh when tab is inactive to avoid memory/swap thrashing!
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                pauseTimer();
+                document.getElementById('sync-status').innerText = 'Jeda (Tab Tidak Aktif)';
+                document.getElementById('live-pulse').classList.remove('animate-ping');
+            } else {
+                document.getElementById('sync-status').innerText = 'Auto-sync Aktif';
+                document.getElementById('live-pulse').classList.add('animate-ping');
+                if (refreshSeconds !== 'pause') {
+                    countdown = 0;
+                    fetchMonitoringData();
+                    startTimer();
+                }
+            }
+        });
+    });
+
+    // Start countdown timer
+    function startTimer() {
+        clearInterval(countdownId);
+        if (refreshSeconds === 'pause') {
+            document.getElementById('timer-badge').innerText = 'Paused';
+            return;
+        }
+
+        countdown = parseInt(refreshSeconds, 10);
+        updateTimerDisplay();
+
+        countdownId = setInterval(function() {
+            countdown--;
+            updateTimerDisplay();
+            if (countdown <= 0) {
+                fetchMonitoringData();
+                countdown = parseInt(refreshSeconds, 10);
+            }
+        }, 1000);
+    }
+
+    function pauseTimer() {
+        clearInterval(countdownId);
+    }
+
+    function updateTimerDisplay() {
+        const badge = document.getElementById('timer-badge');
+        if (badge) {
+            badge.innerText = countdown + 's';
+        }
+    }
+
+    function changeInterval() {
+        const select = document.getElementById('refresh-interval');
+        refreshSeconds = select.value;
+        if (refreshSeconds === 'pause') {
+            pauseTimer();
+            document.getElementById('timer-badge').innerText = 'Paused';
+            document.getElementById('sync-status').innerText = 'Sync Dijeda';
+            document.getElementById('live-pulse').classList.remove('animate-ping');
+        } else {
+            document.getElementById('sync-status').innerText = 'Auto-sync Aktif';
+            document.getElementById('live-pulse').classList.add('animate-ping');
+            startTimer();
+        }
+    }
+
+    function manualRefresh() {
+        const btnIcon = document.getElementById('btn-refresh-icon');
+        btnIcon.classList.add('animate-spin');
+        fetchMonitoringData(function() {
+            btnIcon.classList.remove('animate-spin');
+            if (refreshSeconds !== 'pause') {
+                countdown = parseInt(refreshSeconds, 10);
+            }
+        });
+    }
+
+    function debounceSearch() {
+        clearTimeout(searchDebounceTimeout);
+        searchDebounceTimeout = setTimeout(function() {
+            fetchMonitoringData();
+        }, 350);
+    }
+
+    function applyFilters() {
+        fetchMonitoringData();
+    }
+
+    // Fetch lightweight JSON data (low memory overhead for 1GB VPS)
+    function fetchMonitoringData(callback) {
+        if (isFetching) return;
+        isFetching = true;
+
+        const day = document.getElementById('filter-day').value;
+        const classId = document.getElementById('filter-class').value;
+        const status = document.getElementById('filter-status').value;
+        const search = document.getElementById('search-input').value;
+
+        const params = new URLSearchParams({
+            day: day,
+            class_id: classId,
+            status: status,
+            search: search
+        });
+
+        fetch(`${dataUrl}?${params.toString()}`, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(res => {
+            if (res.success) {
+                currentData = res.data;
+                renderKPIs(res.kpi);
+                renderTable(res.data);
+                document.getElementById('rows-count-badge').innerText = `${res.total_rows} data`;
+                document.getElementById('last-sync-time').innerText = `Terakhir sync: ${res.timestamp}`;
+            }
+        })
+        .catch(err => {
+            console.error('Monitoring fetch error:', err);
+        })
+        .finally(() => {
+            isFetching = false;
+            if (typeof callback === 'function') {
+                callback();
+            }
+        });
+    }
+
+    function renderKPIs(kpi) {
+        if (!kpi) return;
+        document.getElementById('kpi-ongoing').innerText = kpi.ongoing ?? 0;
+        document.getElementById('kpi-completed').innerText = kpi.completed_today ?? 0;
+        document.getElementById('kpi-late').innerText = kpi.missed_or_late ?? 0;
+        document.getElementById('kpi-total-today').innerText = kpi.total_today ?? 0;
+    }
+
+    function renderTable(rows) {
+        const tbody = document.getElementById('monitoring-table-body');
+        if (!rows || rows.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" class="px-6 py-12 text-center text-slate-500">
+                        <div class="text-3xl mb-2">🔍</div>
+                        <p class="font-semibold text-slate-700">Tidak ada data kehadiran yang sesuai filter</p>
+                        <p class="text-xs text-slate-400 mt-1">Coba sesuaikan pilihan filter hari, kelas, atau kata kunci pencarian.</p>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        let html = '';
+        rows.forEach(item => {
+            const isLiveBadge = item.is_live
+                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${item.status_badge_class}">
+                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                     ${item.status_label}
+                   </span>`
+                : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${item.status_badge_class}">
+                     ${item.status_label}
+                   </span>`;
+
+            const typePill = item.type === 'realtime'
+                ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 uppercase tracking-wider">Real-time</span>`
+                : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 uppercase tracking-wider">Histori</span>`;
+
+            const actualStartBadge = item.actual_start !== '-'
+                ? (item.is_late 
+                    ? `<span class="text-amber-600 font-semibold font-mono">${item.actual_start} (Telat)</span>` 
+                    : `<span class="text-slate-800 font-mono font-medium">${item.actual_start}</span>`)
+                : `<span class="text-slate-400">-</span>`;
+
+            html += `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <!-- STATUS & TYPE -->
+                    <td class="px-5 py-4 whitespace-nowrap">
+                        <div class="flex flex-col gap-1 items-start">
+                            ${isLiveBadge}
+                            ${typePill}
+                        </div>
+                    </td>
+
+                    <!-- TANGGAL & HARI -->
+                    <td class="px-5 py-4 whitespace-nowrap">
+                        <p class="font-semibold text-slate-800">${item.day}</p>
+                        <p class="text-xs text-slate-500">${item.date_formatted}</p>
+                    </td>
+
+                    <!-- GURU -->
+                    <td class="px-5 py-4 whitespace-nowrap">
+                        <p class="font-semibold text-slate-900">${item.teacher_name}</p>
+                        <p class="text-xs text-slate-400">Kode: ${item.teacher_code}</p>
+                    </td>
+
+                    <!-- KELAS & RUANG -->
+                    <td class="px-5 py-4 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1 font-semibold text-slate-800">
+                            🏫 ${item.class_name}
+                        </span>
+                        <p class="text-xs text-slate-400">📍 ${item.class_room}</p>
+                    </td>
+
+                    <!-- MAPEL -->
+                    <td class="px-5 py-4 whitespace-nowrap">
+                        <p class="font-medium text-slate-800">${item.subject_name}</p>
+                    </td>
+
+                    <!-- JADWAL -->
+                    <td class="px-5 py-4 whitespace-nowrap font-mono text-xs text-slate-600">
+                        ${item.schedule_time}
+                    </td>
+
+                    <!-- WAKTU MASUK -->
+                    <td class="px-5 py-4 whitespace-nowrap text-xs">
+                        ${actualStartBadge}
+                    </td>
+
+                    <!-- WAKTU SUBMIT -->
+                    <td class="px-5 py-4 whitespace-nowrap text-xs">
+                        <p class="font-mono text-slate-700">${item.actual_end}</p>
+                        ${item.duration_text !== '-' ? `<p class="text-[11px] text-slate-400 mt-0.5">⏱️ ${item.duration_text}</p>` : ''}
+                    </td>
+
+                    <!-- PRESENSI SISWA -->
+                    <td class="px-5 py-4 whitespace-nowrap text-xs">
+                        <span class="inline-flex items-center gap-1 text-slate-700">
+                            👥 ${item.student_attendance}
+                        </span>
+                    </td>
+
+                    <!-- AKSI -->
+                    <td class="px-5 py-4 whitespace-nowrap text-center">
+                        <button
+                            type="button"
+                            onclick="openDetail('${item.id}')"
+                            class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-semibold text-xs transition">
+                            👁️ Detail
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = html;
+    }
+
+    function openDetail(rowId) {
+        const item = currentData.find(d => d.id === rowId);
+        if (!item) return;
+
+        const body = document.getElementById('modal-body-content');
+        body.innerHTML = `
+            <div class="space-y-3">
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                        <p class="text-xs text-slate-500">Guru</p>
+                        <p class="font-bold text-slate-900">${item.teacher_name} (${item.teacher_code})</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-500">Kelas / Ruang</p>
+                        <p class="font-bold text-slate-900">${item.class_name} / ${item.class_room}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-slate-500">Mata Pelajaran</p>
+                        <p class="font-semibold text-slate-800 text-sm mt-0.5">${item.subject_name}</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-slate-500">Waktu Pelaksanaan</p>
+                        <p class="font-semibold text-slate-800 text-sm mt-0.5">${item.day}, ${item.date_formatted}</p>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <p class="text-slate-500">Jadwal vs Aktual</p>
+                    <p class="font-semibold text-slate-800 mt-1">
+                        Jadwal: ${item.schedule_time} | Masuk: ${item.actual_start} | Submit: ${item.actual_end}
+                    </p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <p class="text-slate-500">Status Presensi Siswa</p>
+                    <p class="font-semibold text-slate-800 mt-1">${item.student_attendance}</p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <p class="text-slate-500">Materi yang Diajarkan</p>
+                    <p class="text-slate-800 mt-1 font-medium whitespace-pre-line">${item.material !== '-' ? item.material : 'Belum diisi / sesi belum selesai'}</p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <p class="text-slate-500">Catatan Guru</p>
+                    <p class="text-slate-700 mt-1 whitespace-pre-line">${item.notes !== '-' ? item.notes : 'Tidak ada catatan'}</p>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+        document.getElementById('detail-modal').classList.add('hidden');
+    }
+</script>
+@endpush

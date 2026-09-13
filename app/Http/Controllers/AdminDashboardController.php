@@ -12,6 +12,9 @@ use App\Models\ClassRoom;
 use App\Models\Schedule;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\ClassSession;
+use Carbon\Carbon;
+
 class AdminDashboardController extends Controller
 {
     /**
@@ -968,13 +971,347 @@ public function jadwalDestroy(Schedule $schedule)
         'Content-Type' => 'text/csv; charset=UTF-8',
     ]);
 }
-public function logout(Request $request)
-{
-    Auth::logout();
+    /*
+    |--------------------------------------------------------------------------
+    | MONITORING KEHADIRAN GURU (REAL-TIME & HISTORICAL)
+    |--------------------------------------------------------------------------
+    */
 
-    $request->session()->invalidate();
-    $request->session()->regenerateToken();
+    public function monitoring(Request $request)
+    {
+        $this->checkAdmin();
 
-    return redirect()->route('login');
-}
+        $classes = ClassRoom::orderBy('name')->get(['id', 'name', 'room']);
+        $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+        return view('auth.admin.monitoring.index', compact('classes', 'days'));
+    }
+
+    public function monitoringData(Request $request)
+    {
+        $this->checkAdmin();
+
+        $dayMap = [
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
+        ];
+
+        $now = now();
+        $today = $now->toDateString();
+        $todayIndo = $dayMap[$now->format('l')] ?? $now->format('l');
+
+        $filterDay = $request->query('day', 'all');
+        $filterClassId = $request->query('class_id', 'all');
+        $filterStatus = $request->query('status', 'all');
+        $search = trim($request->query('search', ''));
+
+        // 1. Ambil Sesi Mengajar (ClassSession) dengan Eager Loading Efisien
+        $sessionsQuery = ClassSession::with([
+            'schedule.classRoom',
+            'schedule.subject',
+            'teacher.user',
+            'attendances' => function ($q) {
+                $q->select('id', 'class_session_id', 'status');
+            },
+        ]);
+
+        // Filter Hari untuk sesi
+        if ($filterDay === 'today') {
+            $sessionsQuery->whereDate('session_date', $today);
+        } elseif ($filterDay !== 'all') {
+            $sessionsQuery->whereHas('schedule', function ($q) use ($filterDay) {
+                $q->where('day', $filterDay);
+            });
+        }
+
+        // Filter Kelas untuk sesi
+        if ($filterClassId !== 'all') {
+            $sessionsQuery->whereHas('schedule', function ($q) use ($filterClassId) {
+                $q->where('class_id', $filterClassId);
+            });
+        }
+
+        // Filter Search Guru / Mapel
+        if ($search !== '') {
+            $sessionsQuery->where(function ($q) use ($search) {
+                $q->whereHas('teacher.user', function ($uq) use ($search) {
+                    $uq->where('name', 'like', "%{$search}%");
+                })->orWhereHas('schedule.subject', function ($sq) use ($search) {
+                    $sq->where('name', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        // Ambil sesi terbaru (maksimal 100 untuk menghemat memori VPS 1GB)
+        $sessions = $sessionsQuery->orderByDesc('session_date')
+            ->orderByDesc('start_time')
+            ->limit(100)
+            ->get();
+
+        // 2. Ambil Jadwal Hari Ini (Untuk mendeteksi guru yang belum hadir / menunggu / terlambat)
+        $includeTodaySchedules = ($filterDay === 'all' || $filterDay === 'today' || $filterDay === $todayIndo);
+        $todaySchedules = collect();
+
+        if ($includeTodaySchedules) {
+            $schedQuery = Schedule::with([
+                'classRoom',
+                'subject',
+                'teacher.user',
+            ])->where(function ($q) use ($todayIndo) {
+                $q->where('day', $todayIndo)->orWhere('day', now()->format('l'));
+            });
+
+            if ($filterClassId !== 'all') {
+                $schedQuery->where('class_id', $filterClassId);
+            }
+
+            if ($search !== '') {
+                $schedQuery->where(function ($q) use ($search) {
+                    $q->whereHas('teacher.user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%");
+                    })->orWhereHas('subject', function ($sq) use ($search) {
+                        $sq->where('name', 'like', "%{$search}%");
+                    });
+                });
+            }
+
+            $todaySchedules = $schedQuery->orderBy('start_time')->get();
+        }
+
+        // Mapping ID sesi hari ini
+        $todaySessionScheduleIds = $sessions->filter(function ($s) use ($today) {
+            return Carbon::parse($s->session_date)->toDateString() === $today;
+        })->pluck('schedule_id')->toArray();
+
+        $rows = [];
+        $kpi = [
+            'total_today' => 0,
+            'ongoing' => 0,
+            'completed_today' => 0,
+            'missed_or_late' => 0,
+        ];
+
+        // Format baris dari ClassSession (Realtime ongoing & Historical)
+        foreach ($sessions as $session) {
+            $sessionDateStr = Carbon::parse($session->session_date)->toDateString();
+            $isToday = ($sessionDateStr === $today);
+
+            $sched = $session->schedule;
+            $schedStart = $sched ? Carbon::parse($sessionDateStr . ' ' . $sched->start_time) : null;
+            $schedEnd = $sched ? Carbon::parse($sessionDateStr . ' ' . $sched->end_time) : null;
+            $actualStart = $session->start_time ? Carbon::parse($sessionDateStr . ' ' . Carbon::parse($session->start_time)->format('H:i:s')) : null;
+            $isTeaching = $isToday && $schedEnd
+                ? $now->lessThanOrEqualTo($schedEnd)
+                : $session->status === 'ongoing';
+
+            $isLate = false;
+            if ($schedStart && $actualStart) {
+                $schedStartWithTolerance = $schedStart->copy()->addMinutes(15);
+                if ($actualStart->greaterThan($schedStartWithTolerance)) {
+                    $isLate = true;
+                }
+            }
+
+            // Hitung status badge
+            $statusKey = 'completed';
+            $statusLabel = 'Sudah Selesai • Tepat Waktu';
+            $statusBadgeClass = 'bg-blue-50 text-blue-700 border-blue-200';
+            $isLive = false;
+
+            if ($isTeaching) {
+                $statusKey = 'ongoing';
+                $statusLabel = $isLate ? 'Sedang Mengajar • Terlambat' : 'Sedang Mengajar • Tepat Waktu';
+                $statusBadgeClass = $isLate 
+                    ? 'bg-amber-50 text-amber-700 border-amber-200' 
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                $isLive = true;
+
+                if ($isToday) {
+                    $kpi['ongoing']++;
+                }
+            } else {
+                if ($isLate) {
+                    $statusKey = 'late';
+                    $statusLabel = 'Sudah Selesai • Terlambat';
+                    $statusBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                }
+
+                if ($isToday) {
+                    $kpi['completed_today']++;
+                }
+            }
+
+            if ($isToday && $isLate) {
+                $kpi['missed_or_late']++;
+            }
+
+            // Rekap kehadiran siswa
+            $presentCount = $session->attendances->whereIn('status', ['hadir', 'present'])->count();
+            $totalAttended = $session->attendances->count();
+
+            // Hitung durasi mengajar jika selesai / berjalan
+            $durationMinutes = 0;
+            if ($session->start_time && $actualStart) {
+                $endTimeCalc = $session->end_time ? Carbon::parse($sessionDateStr . ' ' . Carbon::parse($session->end_time)->format('H:i:s')) : now();
+                $durationMinutes = max(0, $actualStart->diffInMinutes($endTimeCalc));
+            }
+
+            $rows[] = [
+                'id' => 'session_' . $session->id,
+                'session_id' => $session->id,
+                'type' => $isToday ? 'realtime' : 'historical',
+                'is_today' => $isToday,
+                'is_live' => $isLive,
+                'date' => $sessionDateStr,
+                'date_formatted' => Carbon::parse($session->session_date)->format('d/m/Y'),
+                'day' => $dayMap[Carbon::parse($session->session_date)->format('l')] ?? Carbon::parse($session->session_date)->format('l'),
+                'teacher_name' => $session->teacher?->user?->name ?? 'Guru',
+                'teacher_code' => $session->teacher?->teacher_code ?? '-',
+                'class_name' => $sched?->classRoom?->name ?? 'Kelas',
+                'class_room' => $sched?->classRoom?->room ?? '-',
+                'subject_name' => $sched?->subject?->name ?? 'Mata Pelajaran',
+                'schedule_time' => $sched ? Carbon::parse($sched->start_time)->format('H:i') . ' - ' . Carbon::parse($sched->end_time)->format('H:i') : '-',
+                'actual_start' => $session->start_time ? Carbon::parse($session->start_time)->format('H:i:s') : '-',
+                'actual_end' => $session->end_time
+                    ? Carbon::parse($session->end_time)->format('H:i:s')
+                    : ($isLive ? 'Sedang Berlangsung' : 'Belum Submit'),
+                'duration_text' => $durationMinutes > 0 ? $durationMinutes . ' mnt' : '-',
+                'is_late' => $isLate,
+                'status_key' => $statusKey,
+                'status_label' => $statusLabel,
+                'status_badge_class' => $statusBadgeClass,
+                'student_attendance' => $totalAttended > 0 ? "{$presentCount} Hadir ({$totalAttended} siswa)" : 'Belum tercatat',
+                'material' => $session->material ?? '-',
+                'notes' => $session->notes ?? '-',
+            ];
+        }
+
+        // Format baris dari Jadwal Hari Ini yang BELUM dibuka / BELUM absen
+        if ($includeTodaySchedules) {
+            $kpi['total_today'] = $todaySchedules->count();
+
+            foreach ($todaySchedules as $sched) {
+                // Jika sudah ada sesi hari ini, abaikan karena sudah masuk di atas
+                if (in_array($sched->id, $todaySessionScheduleIds)) {
+                    continue;
+                }
+
+                $schedStart = Carbon::parse($today . ' ' . $sched->start_time);
+                $schedEnd = Carbon::parse($today . ' ' . $sched->end_time);
+
+                $statusKey = 'waiting';
+                $statusLabel = 'Menunggu Jam Masuk';
+                $statusBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+                $isLive = false;
+
+                if ($now->greaterThan($schedEnd)) {
+                    // Waktu jadwal sudah lewat dan guru tidak membuka sesi
+                    $statusKey = 'missed';
+                    $statusLabel = 'Tidak Absen Sama Sekali';
+                    $statusBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+                    $kpi['missed_or_late']++;
+                } elseif ($now->greaterThanOrEqualTo($schedStart->copy()->subMinutes(15))) {
+                    // Waktu sudah masuk (atau dalam toleransi), tapi belum scan
+                    $statusKey = 'pending';
+                    $statusLabel = $now->greaterThan($schedStart->copy()->addMinutes(15))
+                        ? 'Tidak Absen Sama Sekali'
+                        : 'Belum Absen';
+                    $statusBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                    $isLive = true;
+                    if ($now->greaterThan($schedStart->copy()->addMinutes(15))) {
+                        $kpi['missed_or_late']++;
+                    }
+                }
+
+                $rows[] = [
+                    'id' => 'sched_' . $sched->id . '_' . $today,
+                    'session_id' => null,
+                    'type' => 'realtime',
+                    'is_today' => true,
+                    'is_live' => $isLive,
+                    'date' => $today,
+                    'date_formatted' => Carbon::parse($today)->format('d/m/Y'),
+                    'day' => $todayIndo,
+                    'teacher_name' => $sched->teacher?->user?->name ?? 'Guru',
+                    'teacher_code' => $sched->teacher?->teacher_code ?? '-',
+                    'class_name' => $sched->classRoom?->name ?? 'Kelas',
+                    'class_room' => $sched->classRoom?->room ?? '-',
+                    'subject_name' => $sched->subject?->name ?? 'Mata Pelajaran',
+                    'schedule_time' => Carbon::parse($sched->start_time)->format('H:i') . ' - ' . Carbon::parse($sched->end_time)->format('H:i'),
+                    'actual_start' => '-',
+                    'actual_end' => '-',
+                    'duration_text' => '-',
+                    'is_late' => ($statusKey === 'missed' || ($statusKey === 'pending' && $now->greaterThan($schedStart->copy()->addMinutes(15)))),
+                    'status_key' => $statusKey,
+                    'status_label' => $statusLabel,
+                    'status_badge_class' => $statusBadgeClass,
+                    'student_attendance' => '-',
+                    'material' => '-',
+                    'notes' => '-',
+                ];
+            }
+        }
+
+        // Filter status jika di-set
+        if ($filterStatus !== 'all') {
+            $rows = array_values(array_filter($rows, function ($r) use ($filterStatus) {
+                if ($filterStatus === 'ongoing') {
+                    return $r['status_key'] === 'ongoing';
+                }
+                if ($filterStatus === 'completed') {
+                    return $r['status_key'] === 'completed';
+                }
+                if ($filterStatus === 'late') {
+                    return $r['is_late'] === true;
+                }
+                if ($filterStatus === 'missed_pending') {
+                    return in_array($r['status_key'], ['missed', 'pending']);
+                }
+                return true;
+            }));
+        }
+
+        // Urutkan: Live ongoing paling atas, lalu hari ini, lalu historical descending
+        usort($rows, function ($a, $b) {
+            // Ongoing live always first
+            if ($a['status_key'] === 'ongoing' && $b['status_key'] !== 'ongoing') {
+                return -1;
+            }
+            if ($b['status_key'] === 'ongoing' && $a['status_key'] !== 'ongoing') {
+                return 1;
+            }
+
+            // Next, compare date descending
+            if ($a['date'] !== $b['date']) {
+                return strcmp($b['date'], $a['date']);
+            }
+
+            // Same date: compare time descending
+            return strcmp($b['schedule_time'], $a['schedule_time']);
+        });
+
+        return response()->json([
+            'success' => true,
+            'timestamp' => now()->format('H:i:s'),
+            'date_now' => now()->format('d/m/Y'),
+            'kpi' => $kpi,
+            'total_rows' => count($rows),
+            'data' => $rows,
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
+    }
 }

@@ -59,7 +59,7 @@
                             <th class="px-6 py-4">Kelas & Ruangan</th>
                             <th class="px-6 py-4">Mata Pelajaran</th>
                             <th class="px-6 py-4">Materi Pembelajaran</th>
-                            <th class="px-6 py-4">Waktu Submit (End)</th>
+                            <th class="px-6 py-4">Waktu Submit</th>
                             <th class="px-6 py-4">Status</th>
                             <th class="px-6 py-4 text-right">Aksi</th>
                         </tr>

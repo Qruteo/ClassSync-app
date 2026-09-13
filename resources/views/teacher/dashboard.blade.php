@@ -34,6 +34,35 @@
     </div>
 
 
+    <!-- ================= SCAN CLASS QR ACTION ================= -->
+    <div class="mb-8 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-6 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-5">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-3xl shrink-0">
+                📷
+            </div>
+            <div>
+                <h2 class="text-xl font-bold text-white">
+                    Scan Class QR
+                </h2>
+                <p class="text-blue-100 text-sm mt-0.5">
+                    Arahkan kamera ke QR Code kelas untuk memulai atau membuka sesi mengajar hari ini.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3 w-full sm:w-auto shrink-0">
+            @if(isset($currentSession) && $currentSession)
+                <a href="{{ route('teacher.session', $currentSession->id) }}" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-5 py-3 rounded-xl shadow transition duration-200 text-sm whitespace-nowrap">
+                    <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span> Sesi Sedang Berlangsung
+                </a>
+            @endif
+            <a href="{{ route('teacher.scan') }}" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-blue-600 hover:bg-blue-50 font-bold px-6 py-3 rounded-xl shadow transition duration-200 text-sm whitespace-nowrap">
+                📷 Scan Class QR
+            </a>
+        </div>
+    </div>
+
+
     <!-- ================= TODAY'S SCHEDULE ================= -->
     <div class="mb-8">
         <div class="mb-4 flex items-center justify-between">
@@ -52,14 +81,14 @@
 
         @forelse($todaysSchedules as $sched)
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-4">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
                     <!-- TIME -->
                     <div class="flex items-center gap-6">
                         <div class="text-center min-w-[90px]">
                             <p class="text-3xl font-bold text-blue-600">
                                 {{ \Carbon\Carbon::parse($sched->start_time)->format('H:i') }}
                             </p>
-                            <p class="text-sm text-slate-500">
+                            <p class="text-sm text-slate-500 font-medium">
                                 Start
                             </p>
                         </div>
@@ -75,7 +104,7 @@
                                 {{ $sched->subject?->name ?? 'Mata Pelajaran' }}
                             </p>
                             <p class="text-sm text-slate-400 mt-1">
-                                📍 Room: {{ $sched->classRoom?->name ?? '-' }}
+                                📍 Room: {{ $sched->classRoom?->room ?? $sched->classRoom?->name ?? '-' }}
                             </p>
                             <p class="text-sm text-slate-400">
                                 🕘 {{ \Carbon\Carbon::parse($sched->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($sched->end_time)->format('H:i') }}
@@ -83,10 +112,15 @@
                         </div>
                     </div>
 
-                    <!-- QR BUTTON -->
-                    <a href="{{ route('teacher.scan') }}" class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-lg transition">
-                        📷 Scan Class QR
-                    </a>
+                    <!-- CARD INITIAL INFO BADGES (WITHOUT QR BUTTON) -->
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                            <span>🏫</span> {{ $sched->classRoom?->name ?? 'Kelas' }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                            <span>🕒</span> {{ \Carbon\Carbon::parse($sched->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($sched->end_time)->format('H:i') }}
+                        </span>
+                    </div>
                 </div>
             </div>
         @empty
@@ -98,11 +132,6 @@
                 <p class="text-slate-500 text-sm mt-1 max-w-md mx-auto">
                     Anda tidak memiliki sesi kelas yang terjadwal untuk hari ini. Silakan periksa halaman jadwal lengkap.
                 </p>
-                <div class="mt-5">
-                    <a href="{{ route('teacher.scan') }}" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition">
-                        📷 Scan QR Kelas
-                    </a>
-                </div>
             </div>
         @endforelse
     </div>

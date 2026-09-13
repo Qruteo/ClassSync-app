@@ -8,6 +8,7 @@ use App\Models\ClassSession;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class TeacherScanController extends Controller
 {
@@ -138,56 +139,81 @@ class TeacherScanController extends Controller
 
 
         // =================================================
-        // 6. CARI SESSION HARI INI
+        // 4. CARI SESSION HARI INI & VALIDASI DOUBLE SCAN
         // =================================================
 
-        $classSession = ClassSession::where(
-            'schedule_id',
-            $schedule->id
-        )
-        ->where(
-            'teacher_id',
-            $teacher->id
-        )
-        ->whereDate(
-            'session_date',
-            $today
-        )
-        ->latest('created_at')
-        ->first();
+        $existingSession = ClassSession::where('schedule_id', $schedule->id)
+            ->where('teacher_id', $teacher->id)
+            ->whereDate('session_date', $today)
+            ->latest('created_at')
+            ->first();
 
+        // JIKA SESSION SUDAH ADA
+        if ($existingSession) {
+            // Jika sesi sudah selesai / disubmit, tolak scan berulang
+            if (in_array($existingSession->status, ['completed', 'finished'])) {
+                return redirect()
+                    ->route('teacher.dashboard')
+                    ->with('error', 'Sesi pembelajaran untuk jadwal ini sudah selesai dan telah disubmit hari ini. Presensi mengajar tidak dapat dicatat berulang.');
+            }
 
-        // =================================================
-        // 7. JIKA SESSION MASIH AKTIF
-        // =================================================
+            // Jika sesi masih berstatus ongoing
+            if ($existingSession->status === 'ongoing') {
+                // Periksa apakah waktu expired sesi sudah terlewati
+                if ($existingSession->expires_at && now()->gte($existingSession->expires_at)) {
+                    return redirect()
+                        ->route('teacher.dashboard')
+                        ->with('error', 'Waktu sesi pembelajaran untuk jadwal ini sudah berakhir.');
+                }
 
-        if ($classSession && $classSession->isActive()) {
-
-            return redirect()
-                ->route('teacher.session', [
-                    'classSession' => $classSession->id,
-                ]);
+                // Sesi masih aktif, arahkan ke halaman sesi tanpa membuat sesi baru
+                return redirect()
+                    ->route('teacher.session', [
+                        'classSession' => $existingSession->id,
+                    ])
+                    ->with('info', 'Sesi pembelajaran untuk kelas ini sedang berlangsung.');
+            }
         }
 
 
         // =================================================
-        // 8. JIKA SESSION LAMA SUDAH SELESAI
-        //    BUAT SESSION BARU
+        // 5. BUAT SESSION BARU (DENGAN LOCK DATABASE)
         // =================================================
 
-        $classSession = ClassSession::create([
-            'schedule_id' => $schedule->id,
-            'teacher_id' => $teacher->id,
-            'session_date' => $today,
-            'start_time' => $now,
-            'end_time' => null,
-            'expires_at' => $endTime,
-            'status' => 'ongoing',
-        ]);
+        $classSession = DB::transaction(function () use ($schedule, $teacher, $today, $now, $endTime) {
+            // Double check di dalam transaksi untuk mencegah race condition
+            $locked = ClassSession::where('schedule_id', $schedule->id)
+                ->where('teacher_id', $teacher->id)
+                ->whereDate('session_date', $today)
+                ->lockForUpdate()
+                ->first();
+
+            if ($locked) {
+                return $locked;
+            }
+
+            return ClassSession::create([
+                'schedule_id' => $schedule->id,
+                'teacher_id' => $teacher->id,
+                'session_date' => $today,
+                'start_time' => $now,
+                'end_time' => null,
+                'expires_at' => $endTime,
+                'status' => 'ongoing',
+            ]);
+        });
+
+
+        // Jika sesi yang diperoleh ternyata sudah completed (dari race request)
+        if (in_array($classSession->status, ['completed', 'finished'])) {
+            return redirect()
+                ->route('teacher.dashboard')
+                ->with('error', 'Sesi pembelajaran untuk jadwal ini sudah selesai dan telah disubmit hari ini.');
+        }
 
 
         // =================================================
-        // 9. BUKA TEACHING SESSION
+        // 6. BUKA TEACHING SESSION
         // =================================================
 
         return redirect()

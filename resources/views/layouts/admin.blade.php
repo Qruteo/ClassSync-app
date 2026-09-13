@@ -132,6 +132,14 @@
                     <span>Jadwal</span>
                 </a>
 
+                <!-- MONITORING GURU -->
+                <a
+                    href="{{ route('admin.monitoring') }}"
+                    class="sidebar-link {{ request()->routeIs('admin.monitoring*') ? 'active' : '' }} flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm">
+                    <span class="text-xl">📡</span>
+                    <span>Monitoring Guru</span>
+                </a>
+
                 <!-- REKAP ABSENSI -->
                 <a
                     href="{{ route('admin.absensi') }}"
