@@ -27,28 +27,28 @@ class AdminSeeder extends Seeder
         // 2. CLASSES (X, XI, XII)
         $classes = [
             'X' => ClassRoom::updateOrCreate(
-                ['name' => 'X MIPA A'],
+                ['name' => 'X A'],
                 [
-                    'room' => 'Ruang MIPA 1',
-                    'qr_token' => 'QR-X-MIPA-A',
+                    'room' => 'gedung coklat lantai 2 ujung',
+                    'qr_token' => 'QR-X-A',
                     'latitude' => -6.200000,
                     'longitude' => 106.816666,
                 ]
             ),
             'XI' => ClassRoom::updateOrCreate(
-                ['name' => 'XI MIPA A'],
+                ['name' => 'XI A'],
                 [
-                    'room' => 'Ruang MIPA 2',
-                    'qr_token' => 'QR-XI-MIPA-A',
+                    'room' => 'gedung hijau lantai 1 tengah',
+                    'qr_token' => 'QR-XI-A',
                     'latitude' => -6.200000,
                     'longitude' => 106.816666,
                 ]
             ),
             'XII' => ClassRoom::updateOrCreate(
-                ['name' => 'XII MIPA A'],
+                ['name' => 'XII A'],
                 [
-                    'room' => 'Ruang MIPA 3',
-                    'qr_token' => 'QR-XII-MIPA-A',
+                    'room' => 'gedung atas majelis ujung',
+                    'qr_token' => 'QR-XII-A',
                     'latitude' => -6.200000,
                     'longitude' => 106.816666,
                 ]
@@ -62,48 +62,6 @@ class AdminSeeder extends Seeder
                 'email' => 'guru@sman.sch.id',
                 'code' => 'GURU001',
                 'subject' => 'Matematika'
-            ],
-            [
-                'name' => 'Budi Santoso, S.Pd',
-                'email' => 'guru.matematika@sman.sch.id',
-                'code' => 'GURU-MTK',
-                'subject' => 'Matematika'
-            ],
-            [
-                'name' => 'Dr. Bambang Wijaya',
-                'email' => 'guru.fisika@sman.sch.id',
-                'code' => 'GURU-FIS',
-                'subject' => 'Fisika'
-            ],
-            [
-                'name' => 'Siti Rahma, M.Si',
-                'email' => 'guru.kimia@sman.sch.id',
-                'code' => 'GURU-KIM',
-                'subject' => 'Kimia'
-            ],
-            [
-                'name' => 'Dewi Lestari, S.Si',
-                'email' => 'guru.biologi@sman.sch.id',
-                'code' => 'GURU-BIO',
-                'subject' => 'Biologi'
-            ],
-            [
-                'name' => 'Ahmad Rizky, S.Kom',
-                'email' => 'guru.informatika@sman.sch.id',
-                'code' => 'GURU-INF',
-                'subject' => 'Informatika'
-            ],
-            [
-                'name' => 'Nurlaila, M.Pd',
-                'email' => 'guru.bindo@sman.sch.id',
-                'code' => 'GURU-IND',
-                'subject' => 'Bahasa Indonesia'
-            ],
-            [
-                'name' => 'Johnathan Smith, M.A',
-                'email' => 'guru.bing@sman.sch.id',
-                'code' => 'GURU-ING',
-                'subject' => 'Bahasa Inggris'
             ],
         ];
 
