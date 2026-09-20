@@ -220,7 +220,7 @@ class DataImportService
         $seenKeys = [];
 
         // Pre-fetch reference data for validation
-        $teachersMap = Teacher::with('user')->get()->keyBy(fn($t) => strtoupper(trim($t->teacher_code)));
+        $teachersMap = Teacher::with(['user', 'subject'])->get()->keyBy(fn($t) => strtoupper(trim($t->teacher_code)));
         $classesMap = ClassRoom::all()->keyBy(fn($c) => strtoupper(trim($c->name)));
         $existingUsersEmail = User::pluck('id', 'email')->mapWithKeys(fn($id, $e) => [strtolower(trim($e)) => $id])->all();
         $existingUsersNis = User::whereNotNull('nis')->pluck('id', 'nis')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
@@ -661,7 +661,7 @@ class DataImportService
                         Schedule::create([
                             'class_id' => $classObj->id,
                             'teacher_id' => $slot['teacher_id'],
-                            'subject_id' => $defaultSubject->id,
+                            'subject_id' => $slot['subject_id'] ?? $teachersMap[$slot['kode_guru']]->subject_id ?? $defaultSubject->id,
                             'day' => $day,
                             'start_time' => $slot['start_time'],
                             'end_time' => $slot['end_time'],

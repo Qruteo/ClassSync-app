@@ -130,6 +130,10 @@ class AdminSeeder extends Seeder
                 ['name' => $t['subject']]
             );
 
+            $teacher->update([
+                'subject_id' => $subject->id,
+            ]);
+
             $teacherModels[] = $teacher;
             $subjectModels[$t['subject']] = $subject;
         }

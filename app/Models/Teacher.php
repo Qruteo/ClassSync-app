@@ -12,6 +12,7 @@ class Teacher extends Model
     protected $fillable = [
         'user_id',
         'teacher_code',
+        'subject_id',
     ];
 
     public function user()
@@ -22,6 +23,11 @@ class Teacher extends Model
     public function schedules()
     {
         return $this->hasMany(Schedule::class, 'teacher_id');
+    }
+
+    public function subject()
+    {
+        return $this->belongsTo(Subject::class);
     }
 
     public function classSessions()

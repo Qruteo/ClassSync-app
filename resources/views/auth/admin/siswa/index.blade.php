@@ -169,15 +169,16 @@
 
                             <td class="px-6 py-4">
 
-                                <div class="flex items-center gap-3">
+                                <div class="flex items-center gap-2">
 
                                     <a
                                         href="{{ route('admin.siswa.edit', $student->id) }}"
-                                        class="text-blue-600
-                                               hover:text-blue-800
-                                               font-medium"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                               bg-blue-600 hover:bg-blue-700
+                                               text-white text-xs font-semibold
+                                               rounded-lg shadow-xs transition"
                                     >
-                                        Edit
+                                        ✏️ Edit
                                     </a>
 
 
@@ -185,6 +186,7 @@
                                         action="{{ route('admin.siswa.destroy', $student->id) }}"
                                         method="POST"
                                         onsubmit="return confirm('Yakin ingin menghapus siswa ini?')"
+                                        class="inline"
                                     >
 
                                         @csrf
@@ -193,11 +195,12 @@
 
                                         <button
                                             type="submit"
-                                            class="text-red-600
-                                                   hover:text-red-800
-                                                   font-medium"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                                   bg-red-600 hover:bg-red-700
+                                                   text-white text-xs font-semibold
+                                                   rounded-lg shadow-xs transition"
                                         >
-                                            Hapus
+                                            🗑️ Hapus
                                         </button>
 
                                     </form>

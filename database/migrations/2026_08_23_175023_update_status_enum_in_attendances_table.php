@@ -14,6 +14,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         // Cara paling kompatibel untuk mengubah ENUM di MySQL
         // adalah via DB::statement karena Laravel Blueprint::change()
         // tidak mendukung perubahan nilai ENUM secara native.
@@ -27,6 +31,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (!in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         // Rollback ke ENUM lama
         DB::statement("
             ALTER TABLE `attendances`

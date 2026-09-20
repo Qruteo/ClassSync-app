@@ -9,19 +9,7 @@
         @yield('title', 'ClassSync - Admin')
     </title>
 
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'ui-sans-serif', 'system-ui']
-                    }
-                }
-            }
-        }
-    </script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
         body {
@@ -140,12 +128,12 @@
                     <span>Monitoring Guru</span>
                 </a>
 
-                <!-- REKAP ABSENSI -->
+                <!-- MONITORING PRESENSI SISWA -->
                 <a
                     href="{{ route('admin.absensi') }}"
                     class="sidebar-link {{ request()->routeIs('admin.absensi*') ? 'active' : '' }} flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm">
                     <span class="text-xl">📊</span>
-                    <span>Rekap Absensi</span>
+                    <span>Monitoring Presensi Siswa</span>
                 </a>
 
                 <!-- IMPORT DATA -->
@@ -157,14 +145,12 @@
                 </a>
 
                 <!-- EXPORT DATA -->
-                @if(Route::has('admin.export'))
                 <a
                     href="{{ route('admin.export') }}"
                     class="sidebar-link {{ request()->routeIs('admin.export*') ? 'active' : '' }} flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm">
                     <span class="text-xl">📥</span>
                     <span>Export Data</span>
                 </a>
-                @endif
 
             </nav>
         </div>

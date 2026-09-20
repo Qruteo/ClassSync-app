@@ -183,46 +183,32 @@
                                 <div class="flex items-center gap-2">
 
                                     <a
-                                        href="{{ route(
-                                            'admin.kelas.students',
-                                            $class
-                                        ) }}"
-                                        class="px-3 py-2
-                                               bg-purple-600
-                                               text-white
-                                               rounded-lg
-                                               text-sm
-                                               hover:bg-purple-700"
+                                        href="{{ route('admin.kelas.students', $class) }}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                               bg-purple-600 hover:bg-purple-700
+                                               text-white rounded-lg text-xs font-semibold
+                                               shadow-xs transition"
                                     >
-                                        Siswa
+                                        👥 Siswa
                                     </a>
 
 
                                     <a
-                                        href="{{ route(
-                                            'admin.kelas.edit',
-                                            $class
-                                        ) }}"
-                                        class="px-3 py-2
-                                               bg-blue-600
-                                               text-white
-                                               rounded-lg
-                                               text-sm
-                                               hover:bg-blue-700"
+                                        href="{{ route('admin.kelas.edit', $class) }}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                               bg-blue-600 hover:bg-blue-700
+                                               text-white rounded-lg text-xs font-semibold
+                                               shadow-xs transition"
                                     >
-                                        Edit
+                                        ✏️ Edit
                                     </a>
 
 
                                     <form
                                         method="POST"
-                                        action="{{ route(
-                                            'admin.kelas.destroy',
-                                            $class
-                                        ) }}"
-                                        onsubmit="return confirm(
-                                            'Yakin ingin menghapus kelas ini?'
-                                        )"
+                                        action="{{ route('admin.kelas.destroy', $class) }}"
+                                        onsubmit="return confirm('Yakin ingin menghapus kelas ini?')"
+                                        class="inline"
                                     >
 
                                         @csrf
@@ -230,14 +216,12 @@
 
                                         <button
                                             type="submit"
-                                            class="px-3 py-2
-                                                   bg-red-600
-                                                   text-white
-                                                   rounded-lg
-                                                   text-sm
-                                                   hover:bg-red-700"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                                   bg-red-600 hover:bg-red-700
+                                                   text-white rounded-lg text-xs font-semibold
+                                                   shadow-xs transition"
                                         >
-                                            Hapus
+                                            🗑️ Hapus
                                         </button>
 
                                     </form>

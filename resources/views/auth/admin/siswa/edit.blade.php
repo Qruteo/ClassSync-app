@@ -39,8 +39,12 @@
     @endif
 
 
+    @php
+        $student = $student ?? $user;
+    @endphp
+
     <form
-        action="{{ route('admin.siswa.update', $user->id) }}"
+        action="{{ route('admin.siswa.update', $student->id) }}"
         method="POST"
         class="bg-white rounded-xl shadow-sm
                border border-gray-100 p-6"
@@ -61,7 +65,7 @@
             <input
                 type="text"
                 name="name"
-                value="{{ old('name', $user->name) }}"
+                value="{{ old('name', $student->name) }}"
                 required
                 class="w-full rounded-lg border-gray-300
                        focus:border-blue-500 focus:ring-blue-500"
@@ -80,8 +84,7 @@
             <input
                 type="text"
                 name="nis"
-                value="{{ old('nis', $user->nis) }}"
-                required
+                value="{{ old('nis', $student->nis ?? $user->nis ?? '') }}"
                 class="w-full rounded-lg border-gray-300
                        focus:border-blue-500 focus:ring-blue-500"
             >
@@ -99,7 +102,7 @@
             <input
                 type="email"
                 name="email"
-                value="{{ old('email', $user->email) }}"
+                value="{{ old('email', $student->email ?? $user->email ?? '') }}"
                 required
                 class="w-full rounded-lg border-gray-300
                        focus:border-blue-500 focus:ring-blue-500"
@@ -116,12 +119,11 @@
             </label>
 
             @php
-                $currentClassId = $user->classes->first()?->id;
+                $currentClassId = ($student->classes ?? $user->classes ?? collect())->first()?->id;
             @endphp
 
             <select
                 name="class_id"
-                required
                 class="w-full rounded-lg border-gray-300
                        focus:border-blue-500 focus:ring-blue-500"
             >

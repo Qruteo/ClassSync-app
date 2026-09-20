@@ -155,14 +155,24 @@
                 </label>
                 <select
                     id="filter-day"
-                    onchange="applyFilters()"
+                    onchange="changeDayFilter()"
                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
                     <option value="today" selected>⭐ Hari Ini (Real-time)</option>
                     <option value="all">Semua Hari (Histori Lengkap)</option>
                     @foreach($days as $day)
                         <option value="{{ $day }}">{{ $day }}</option>
                     @endforeach
+                    <option value="specific_date">📅 Tanggal Spesifik</option>
                 </select>
+                <div id="specific-date-wrapper" class="hidden mt-2">
+                    <label for="filter-date" class="sr-only">Pilih tanggal spesifik</label>
+                    <input
+                        type="date"
+                        id="filter-date"
+                        onchange="applyFilters()"
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                    />
+                </div>
             </div>
 
             <!-- FILTER KELAS -->
@@ -273,7 +283,7 @@
 
 
 <!-- ================= DETAIL MODAL ================= -->
-<div id="detail-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+<div id="detail-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden transform transition-all">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
             <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
@@ -312,6 +322,7 @@
 
     // Initialize on page load
     document.addEventListener('DOMContentLoaded', function() {
+        changeDayFilter(false);
         fetchMonitoringData();
         startTimer();
 
@@ -398,6 +409,29 @@
         }, 350);
     }
 
+    function changeDayFilter(shouldFetch = true) {
+        const daySelect = document.getElementById('filter-day');
+        const dateWrapper = document.getElementById('specific-date-wrapper');
+        const dateInput = document.getElementById('filter-date');
+        const isSpecificDate = daySelect.value === 'specific_date';
+
+        dateWrapper.classList.toggle('hidden', !isSpecificDate);
+        dateInput.toggleAttribute('required', isSpecificDate);
+
+        if (isSpecificDate && !dateInput.value) {
+            const today = new Date();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            dateInput.value = `${today.getFullYear()}-${month}-${day}`;
+        } else if (!isSpecificDate) {
+            dateInput.value = '';
+        }
+
+        if (shouldFetch) {
+            fetchMonitoringData();
+        }
+    }
+
     function applyFilters() {
         fetchMonitoringData();
     }
@@ -407,13 +441,18 @@
         if (isFetching) return;
         isFetching = true;
 
-        const day = document.getElementById('filter-day').value;
+        const selectedDay = document.getElementById('filter-day').value;
+        const date = selectedDay === 'specific_date'
+            ? document.getElementById('filter-date').value
+            : '';
+        const day = selectedDay === 'specific_date' ? 'all' : selectedDay;
         const classId = document.getElementById('filter-class').value;
         const status = document.getElementById('filter-status').value;
         const search = document.getElementById('search-input').value;
 
         const params = new URLSearchParams({
             day: day,
+            date: date,
             class_id: classId,
             status: status,
             search: search
@@ -454,6 +493,15 @@
         document.getElementById('kpi-total-today').innerText = kpi.total_today ?? 0;
     }
 
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
     function renderTable(rows) {
         const tbody = document.getElementById('monitoring-table-body');
         if (!rows || rows.length === 0) {
@@ -471,13 +519,17 @@
 
         let html = '';
         rows.forEach(item => {
+            const safeItem = Object.fromEntries(
+                Object.entries(item).map(([key, value]) => [key, escapeHtml(value)])
+            );
+
             const isLiveBadge = item.is_live
-                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${item.status_badge_class}">
+                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${safeItem.status_badge_class}">
                      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                     ${item.status_label}
+                     ${safeItem.status_label}
                    </span>`
-                : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${item.status_badge_class}">
-                     ${item.status_label}
+                : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${safeItem.status_badge_class}">
+                     ${safeItem.status_label}
                    </span>`;
 
             const typePill = item.type === 'realtime'
@@ -486,8 +538,8 @@
 
             const actualStartBadge = item.actual_start !== '-'
                 ? (item.is_late 
-                    ? `<span class="text-amber-600 font-semibold font-mono">${item.actual_start} (Telat)</span>` 
-                    : `<span class="text-slate-800 font-mono font-medium">${item.actual_start}</span>`)
+                    ? `<span class="text-amber-600 font-semibold font-mono">${safeItem.actual_start} (Telat)</span>`
+                    : `<span class="text-slate-800 font-mono font-medium">${safeItem.actual_start}</span>`)
                 : `<span class="text-slate-400">-</span>`;
 
             html += `
@@ -502,32 +554,32 @@
 
                     <!-- TANGGAL & HARI -->
                     <td class="px-5 py-4 whitespace-nowrap">
-                        <p class="font-semibold text-slate-800">${item.day}</p>
-                        <p class="text-xs text-slate-500">${item.date_formatted}</p>
+                        <p class="font-semibold text-slate-800">${safeItem.day}</p>
+                        <p class="text-xs text-slate-500">${safeItem.date_formatted}</p>
                     </td>
 
                     <!-- GURU -->
                     <td class="px-5 py-4 whitespace-nowrap">
-                        <p class="font-semibold text-slate-900">${item.teacher_name}</p>
-                        <p class="text-xs text-slate-400">Kode: ${item.teacher_code}</p>
+                        <p class="font-semibold text-slate-900">${safeItem.teacher_name}</p>
+                        <p class="text-xs text-slate-400">Kode: ${safeItem.teacher_code}</p>
                     </td>
 
                     <!-- KELAS & RUANG -->
                     <td class="px-5 py-4 whitespace-nowrap">
                         <span class="inline-flex items-center gap-1 font-semibold text-slate-800">
-                            🏫 ${item.class_name}
+                            🏫 ${safeItem.class_name}
                         </span>
-                        <p class="text-xs text-slate-400">📍 ${item.class_room}</p>
+                        <p class="text-xs text-slate-400">📍 ${safeItem.class_room}</p>
                     </td>
 
                     <!-- MAPEL -->
                     <td class="px-5 py-4 whitespace-nowrap">
-                        <p class="font-medium text-slate-800">${item.subject_name}</p>
+                        <p class="font-medium text-slate-800">${safeItem.subject_name}</p>
                     </td>
 
                     <!-- JADWAL -->
                     <td class="px-5 py-4 whitespace-nowrap font-mono text-xs text-slate-600">
-                        ${item.schedule_time}
+                        ${safeItem.schedule_time}
                     </td>
 
                     <!-- WAKTU MASUK -->
@@ -537,14 +589,14 @@
 
                     <!-- WAKTU SUBMIT -->
                     <td class="px-5 py-4 whitespace-nowrap text-xs">
-                        <p class="font-mono text-slate-700">${item.actual_end}</p>
-                        ${item.duration_text !== '-' ? `<p class="text-[11px] text-slate-400 mt-0.5">⏱️ ${item.duration_text}</p>` : ''}
+                        <p class="font-mono text-slate-700">${safeItem.actual_end}</p>
+                        ${item.duration_text !== '-' ? `<p class="text-[11px] text-slate-400 mt-0.5">⏱️ ${safeItem.duration_text}</p>` : ''}
                     </td>
 
                     <!-- PRESENSI SISWA -->
                     <td class="px-5 py-4 whitespace-nowrap text-xs">
                         <span class="inline-flex items-center gap-1 text-slate-700">
-                            👥 ${item.student_attendance}
+                            👥 ${safeItem.student_attendance}
                         </span>
                     </td>
 
@@ -552,7 +604,7 @@
                     <td class="px-5 py-4 whitespace-nowrap text-center">
                         <button
                             type="button"
-                            onclick="openDetail('${item.id}')"
+                            onclick="openDetail('${safeItem.id}')"
                             class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-semibold text-xs transition">
                             👁️ Detail
                         </button>
@@ -568,60 +620,68 @@
         const item = currentData.find(d => d.id === rowId);
         if (!item) return;
 
+        const safeItem = Object.fromEntries(
+            Object.entries(item).map(([key, value]) => [key, escapeHtml(value)])
+        );
+
         const body = document.getElementById('modal-body-content');
         body.innerHTML = `
             <div class="space-y-3">
                 <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div>
                         <p class="text-xs text-slate-500">Guru</p>
-                        <p class="font-bold text-slate-900">${item.teacher_name} (${item.teacher_code})</p>
+                        <p class="font-bold text-slate-900">${safeItem.teacher_name} (${safeItem.teacher_code})</p>
                     </div>
                     <div class="text-right">
                         <p class="text-xs text-slate-500">Kelas / Ruang</p>
-                        <p class="font-bold text-slate-900">${item.class_name} / ${item.class_room}</p>
+                        <p class="font-bold text-slate-900">${safeItem.class_name} / ${safeItem.class_room}</p>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-3 text-xs">
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                         <p class="text-slate-500">Mata Pelajaran</p>
-                        <p class="font-semibold text-slate-800 text-sm mt-0.5">${item.subject_name}</p>
+                        <p class="font-semibold text-slate-800 text-sm mt-0.5">${safeItem.subject_name}</p>
                     </div>
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                         <p class="text-slate-500">Waktu Pelaksanaan</p>
-                        <p class="font-semibold text-slate-800 text-sm mt-0.5">${item.day}, ${item.date_formatted}</p>
+                        <p class="font-semibold text-slate-800 text-sm mt-0.5">${safeItem.day}, ${safeItem.date_formatted}</p>
                     </div>
                 </div>
 
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <p class="text-slate-500">Jadwal vs Aktual</p>
                     <p class="font-semibold text-slate-800 mt-1">
-                        Jadwal: ${item.schedule_time} | Masuk: ${item.actual_start} | Submit: ${item.actual_end}
+                        Jadwal: ${safeItem.schedule_time} | Masuk: ${safeItem.actual_start} | Submit: ${safeItem.actual_end}
                     </p>
                 </div>
 
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <p class="text-slate-500">Status Presensi Siswa</p>
-                    <p class="font-semibold text-slate-800 mt-1">${item.student_attendance}</p>
+                    <p class="font-semibold text-slate-800 mt-1">${safeItem.student_attendance}</p>
                 </div>
 
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <p class="text-slate-500">Materi yang Diajarkan</p>
-                    <p class="text-slate-800 mt-1 font-medium whitespace-pre-line">${item.material !== '-' ? item.material : 'Belum diisi / sesi belum selesai'}</p>
+                    <p class="text-slate-800 mt-1 font-medium whitespace-pre-line">${item.material !== '-' ? safeItem.material : 'Belum diisi / sesi belum selesai'}</p>
                 </div>
 
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <p class="text-slate-500">Catatan Guru</p>
-                    <p class="text-slate-700 mt-1 whitespace-pre-line">${item.notes !== '-' ? item.notes : 'Tidak ada catatan'}</p>
+                    <p class="text-slate-700 mt-1 whitespace-pre-line">${item.notes !== '-' ? safeItem.notes : 'Tidak ada catatan'}</p>
                 </div>
             </div>
         `;
 
-        document.getElementById('detail-modal').classList.remove('hidden');
+        const modal = document.getElementById('detail-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
     }
 
     function closeModal() {
-        document.getElementById('detail-modal').classList.add('hidden');
+        const modal = document.getElementById('detail-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
     }
 </script>
 @endpush

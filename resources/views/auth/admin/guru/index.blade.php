@@ -74,6 +74,10 @@
                         </th>
 
                         <th class="text-left px-6 py-4 text-sm">
+                            Mata Pelajaran
+                        </th>
+
+                        <th class="text-left px-6 py-4 text-sm">
                             Aksi
                         </th>
 
@@ -100,29 +104,41 @@
                             </td>
 
                             <td class="px-6 py-4">
+                                @if($teacher->teacher?->subject)
+                                    <div class="font-medium">{{ $teacher->teacher->subject->name }}</div>
+                                    <div class="text-xs text-gray-500">ID: {{ $teacher->teacher->subject->id }}</div>
+                                @else
+                                    <span class="text-gray-400">Belum dipilih</span>
+                                @endif
+                            </td>
 
-                                <div class="flex items-center gap-3">
+                            <td class="px-6 py-4">
+
+                                <div class="flex items-center gap-2">
 
                                     <a href="{{ route('admin.guru.edit', $teacher) }}"
-                                       class="text-blue-600 hover:underline">
-
-                                        Edit
-
+                                       class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                              bg-blue-600 hover:bg-blue-700
+                                              text-white text-xs font-semibold
+                                              rounded-lg shadow-xs transition">
+                                        ✏️ Edit
                                     </a>
 
 
                                     <form method="POST"
                                           action="{{ route('admin.guru.destroy', $teacher) }}"
-                                          onsubmit="return confirm('Hapus guru ini?')">
+                                          onsubmit="return confirm('Hapus guru ini?')"
+                                          class="inline">
 
                                         @csrf
                                         @method('DELETE')
 
                                         <button type="submit"
-                                                class="text-red-600 hover:underline">
-
-                                            Hapus
-
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5
+                                                       bg-red-600 hover:bg-red-700
+                                                       text-white text-xs font-semibold
+                                                       rounded-lg shadow-xs transition">
+                                            🗑️ Hapus
                                         </button>
 
                                     </form>
@@ -137,7 +153,7 @@
 
                         <tr>
 
-                            <td colspan="4"
+                            <td colspan="5"
                                 class="text-center py-10 text-gray-500">
 
                                 Belum ada data guru.

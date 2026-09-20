@@ -62,23 +62,19 @@
 
                     </label>
 
-                    <select name="teacher_id"
-                            required
-                            class="w-full border border-gray-300
-                                   rounded-lg px-4 py-2.5">
-
+                    <input type="text"
+                           id="teacher-search"
+                           list="teacher-options"
+                           placeholder="Ketik nama guru untuk mencari..."
+                           autocomplete="off"
+                           required
+                           class="w-full border border-gray-300 rounded-lg px-4 py-2.5">
+                    <input type="hidden" name="teacher_id" id="teacher-id" value="{{ old('teacher_id', $schedule->teacher_id) }}">
+                    <datalist id="teacher-options">
                         @foreach($teachers as $teacher)
-
-                            <option value="{{ $teacher->id }}"
-                                {{ old('teacher_id', $schedule->teacher_id) == $teacher->id ? 'selected' : '' }}>
-
-                                {{ $teacher->user->name ?? 'Guru #' . $teacher->id }}
-
-                            </option>
-
+                            <option value="{{ $teacher->user->name ?? 'Guru #' . $teacher->id }} — {{ $teacher->subject?->name ?? 'Umum' }} [ID: {{ $teacher->id }}]" data-id="{{ $teacher->id }}" data-subject="{{ $teacher->subject?->name ?? 'Umum' }}"></option>
                         @endforeach
-
-                    </select>
+                    </datalist>
 
                 </div>
 
@@ -92,54 +88,26 @@
 
                     </label>
 
-                    <select name="class_id"
-                            required
-                            class="w-full border border-gray-300
-                                   rounded-lg px-4 py-2.5">
-
+                    <input type="text"
+                           id="class-search"
+                           list="class-options"
+                           placeholder="Ketik nama kelas untuk mencari..."
+                           autocomplete="off"
+                           required
+                           class="w-full border border-gray-300 rounded-lg px-4 py-2.5">
+                    <input type="hidden" name="class_id" id="class-id" value="{{ old('class_id', $schedule->class_id) }}">
+                    <datalist id="class-options">
                         @foreach($classes as $class)
-
-                            <option value="{{ $class->id }}"
-                                {{ old('class_id', $schedule->class_id) == $class->id ? 'selected' : '' }}>
-
-                                {{ $class->name }}
-
-                            </option>
-
+                            <option value="{{ $class->name }}{{ $class->room ? ' — '.$class->room : '' }} [ID: {{ $class->id }}]" data-id="{{ $class->id }}"></option>
                         @endforeach
-
-                    </select>
+                    </datalist>
 
                 </div>
 
 
-                <div>
-
-                    <label class="block text-sm font-medium
-                                  text-gray-700 mb-2">
-
-                        Mata Pelajaran
-
-                    </label>
-
-                    <select name="subject_id"
-                            required
-                            class="w-full border border-gray-300
-                                   rounded-lg px-4 py-2.5">
-
-                        @foreach($subjects as $subject)
-
-                            <option value="{{ $subject->id }}"
-                                {{ old('subject_id', $schedule->subject_id) == $subject->id ? 'selected' : '' }}>
-
-                                {{ $subject->name }}
-
-                            </option>
-
-                        @endforeach
-
-                    </select>
-
+                <div class="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
+                    <p class="text-sm font-medium text-gray-700">Mata Pelajaran</p>
+                    <p id="teacher-subject" class="text-sm text-slate-600 mt-1">Otomatis mengikuti guru yang dipilih (Umum jika belum diatur).</p>
                 </div>
 
 
@@ -245,3 +213,41 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    const teacherSearch = document.getElementById('teacher-search');
+    const classSearch = document.getElementById('class-search');
+    const teacherId = document.getElementById('teacher-id');
+    const classId = document.getElementById('class-id');
+    const subjectLabel = document.getElementById('teacher-subject');
+
+    function syncSearchValue(input, listId, hiddenInput) {
+        const match = [...document.getElementById(listId).options]
+            .find(option => option.value === input.value);
+        hiddenInput.value = match?.dataset.id ?? '';
+        input.setCustomValidity(match ? '' : 'Pilih data dari daftar pencarian.');
+        return match;
+    }
+
+    function updateTeacherSubject() {
+        const selected = syncSearchValue(teacherSearch, 'teacher-options', teacherId);
+        subjectLabel.textContent = selected?.dataset.subject
+            ? `Otomatis: ${selected.dataset.subject}`
+            : 'Otomatis mengikuti guru yang dipilih (Umum jika belum diatur).';
+    }
+
+    teacherSearch.addEventListener('input', updateTeacherSubject);
+    classSearch.addEventListener('input', () => syncSearchValue(classSearch, 'class-options', classId));
+
+    function restoreSearchValue(input, listId, hiddenInput) {
+        const option = [...document.getElementById(listId).options]
+            .find(item => item.dataset.id === hiddenInput.value);
+        if (option) input.value = option.value;
+    }
+
+    restoreSearchValue(teacherSearch, 'teacher-options', teacherId);
+    restoreSearchValue(classSearch, 'class-options', classId);
+    updateTeacherSubject();
+</script>
+@endpush

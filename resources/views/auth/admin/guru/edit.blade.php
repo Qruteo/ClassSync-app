@@ -43,9 +43,15 @@
     <div class="bg-white rounded-xl shadow-sm
                 border border-gray-100 p-6">
 
+        @php
+            $teacherUser = isset($teacher->user) ? $teacher->user : $teacher;
+            $teacherCode = $teacherRecord->teacher_code ?? $teacher->teacher_code ?? $teacher->teacher?->teacher_code ?? '';
+            $teacherTargetId = $teacher->id;
+        @endphp
+
         <form
             method="POST"
-            action="{{ route('admin.guru.update', $teacher) }}"
+            action="{{ route('admin.guru.update', $teacherTargetId) }}"
         >
 
             @csrf
@@ -62,7 +68,7 @@
                 <input
                     type="text"
                     name="name"
-                    value="{{ old('name', $teacher->user->name) }}"
+                    value="{{ old('name', $teacherUser->name ?? '') }}"
                     required
                     class="w-full rounded-lg border-gray-300
                            focus:border-blue-500
@@ -82,7 +88,7 @@
                 <input
                     type="text"
                     name="teacher_code"
-                    value="{{ old('teacher_code', $teacher->teacher_code) }}"
+                    value="{{ old('teacher_code', $teacherCode) }}"
                     required
                     class="w-full rounded-lg border-gray-300
                            focus:border-blue-500
@@ -102,12 +108,40 @@
                 <input
                     type="email"
                     name="email"
-                    value="{{ old('email', $teacher->user->email) }}"
+                    value="{{ old('email', $teacherUser->email ?? '') }}"
                     required
                     class="w-full rounded-lg border-gray-300
                            focus:border-blue-500
                            focus:ring-blue-500"
                 >
+
+            </div>
+
+
+            {{-- MATA PELAJARAN --}}
+            <div class="mb-5">
+
+                <label for="subject_id" class="block text-sm font-medium text-gray-700 mb-2">
+                    Mata Pelajaran
+                </label>
+
+                <select
+                    id="subject_id"
+                    name="subject_id"
+                    class="w-full rounded-lg border-gray-300
+                           focus:border-blue-500
+                           focus:ring-blue-500"
+                >
+                    <option value="">Pilih mata pelajaran</option>
+                    @foreach($subjects as $subject)
+                        <option
+                            value="{{ $subject->id }}"
+                            {{ (string) old('subject_id', $teacherRecord->subject_id ?? '') === (string) $subject->id ? 'selected' : '' }}
+                        >
+                            {{ $subject->name }} (ID: {{ $subject->id }})
+                        </option>
+                    @endforeach
+                </select>
 
             </div>
 

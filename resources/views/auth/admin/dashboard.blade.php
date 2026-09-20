@@ -279,7 +279,28 @@
                 </a>
 
 
-                <!-- Absensi -->
+                <!-- Monitoring Guru -->
+                <a href="{{ route('admin.monitoring') }}"
+                   class="border border-gray-200 rounded-xl p-5
+                          hover:border-blue-500 hover:shadow-md
+                          transition">
+
+                    <div class="text-3xl mb-3">
+                        📡
+                    </div>
+
+                    <h3 class="font-semibold text-gray-900">
+                        Monitoring Guru
+                    </h3>
+
+                    <p class="text-sm text-gray-500 mt-1">
+                        Pantau aktivitas mengajar guru
+                    </p>
+
+                </a>
+
+
+                <!-- Monitoring Presensi Siswa -->
                 <a href="{{ route('admin.absensi') }}"
                    class="border border-gray-200 rounded-xl p-5
                           hover:border-blue-500 hover:shadow-md
@@ -290,11 +311,53 @@
                     </div>
 
                     <h3 class="font-semibold text-gray-900">
-                        Rekap Absensi
+                        Monitoring Presensi Siswa
                     </h3>
 
                     <p class="text-sm text-gray-500 mt-1">
-                        Lihat rekap kehadiran
+                        Pantau kehadiran siswa
+                    </p>
+
+                </a>
+
+
+                <!-- Import Data -->
+                <a href="{{ route('admin.import.index') }}"
+                   class="border border-gray-200 rounded-xl p-5
+                          hover:border-blue-500 hover:shadow-md
+                          transition">
+
+                    <div class="text-3xl mb-3">
+                        📤
+                    </div>
+
+                    <h3 class="font-semibold text-gray-900">
+                        Import Data
+                    </h3>
+
+                    <p class="text-sm text-gray-500 mt-1">
+                        Masukkan data dari file
+                    </p>
+
+                </a>
+
+
+                <!-- Export Data -->
+                <a href="{{ route('admin.export') }}"
+                   class="border border-gray-200 rounded-xl p-5
+                          hover:border-blue-500 hover:shadow-md
+                          transition">
+
+                    <div class="text-3xl mb-3">
+                        📥
+                    </div>
+
+                    <h3 class="font-semibold text-gray-900">
+                        Export Data
+                    </h3>
+
+                    <p class="text-sm text-gray-500 mt-1">
+                        Unduh data ClassSync
                     </p>
 
                 </a>

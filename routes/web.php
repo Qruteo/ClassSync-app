@@ -13,6 +13,9 @@ use App\Http\Controllers\TeacherSessionController;
 use App\Http\Controllers\StudentDashboardController;
 use App\Http\Controllers\StudentAttendanceController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\ConfirmablePasswordController;
+use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\VerifyEmailController;
@@ -75,6 +78,18 @@ Route::post('/register', [RegisteredUserController::class, 'store'])->name('regi
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
+Route::middleware(['guest'])->group(function () {
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->name('password.email');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])->name('password.store');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
+    Route::post('/confirm-password', [ConfirmablePasswordController::class, 'store']);
+});
+
 
 /*
 |--------------------------------------------------------------------------
@@ -82,7 +97,7 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth'])
+Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -90,7 +105,9 @@ Route::middleware(['auth'])
         // Dashboard Admin
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard.alt');
-        Route::get('/export', [AdminExportController::class, 'export'])->name('export');
+        Route::get('/export', [AdminExportController::class, 'index'])->name('export');
+        Route::post('/export', [AdminExportController::class, 'export'])->name('export.download');
+        Route::get('/export/download', [AdminExportController::class, 'export'])->name('export.download.get');
 
         /*
         | SISWA
@@ -153,6 +170,7 @@ Route::middleware(['auth'])
         | ABSENSI
         */
         Route::get('/absensi', [AdminDashboardController::class, 'absensi'])->name('absensi');
+        Route::get('/absensi/data', [AdminDashboardController::class, 'absensiData'])->name('absensi.data');
         Route::get('/absensi/export', [AdminDashboardController::class, 'absensiExport'])->name('absensi.export');
 
         /*
@@ -179,7 +197,7 @@ Route::middleware(['auth'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth'])
+Route::middleware(['auth', 'role:guru'])
     ->prefix('teacher')
     ->name('teacher.')
     ->group(function () {
@@ -220,7 +238,7 @@ Route::middleware(['auth'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth'])
+Route::middleware(['auth', 'role:siswa'])
     ->prefix('student')
     ->name('student.')
     ->group(function () {
