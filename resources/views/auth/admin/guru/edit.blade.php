@@ -209,8 +209,22 @@
                     Simpan Perubahan
                 </button>
 
+                <button
+                    type="submit"
+                    form="delete-teacher-form"
+                    class="px-5 py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700"
+                    onclick="return confirm('Hapus data guru ini? Jadwal terkait dapat ikut terhapus.')"
+                >
+                    Hapus Guru
+                </button>
+
             </div>
 
+        </form>
+
+        <form id="delete-teacher-form" method="POST" action="{{ route('admin.guru.destroy', $teacherTargetId) }}" class="hidden">
+            @csrf
+            @method('DELETE')
         </form>
 
     </div>

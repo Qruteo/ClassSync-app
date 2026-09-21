@@ -7,7 +7,7 @@
 <div class="max-w-7xl mx-auto">
 
     {{-- HEADER --}}
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
 
         <div>
             <h2 class="text-2xl font-bold text-gray-900">
@@ -19,14 +19,21 @@
             </p>
         </div>
 
-        <a
-            href="{{ route('admin.kelas.create') }}"
-            class="bg-blue-600 hover:bg-blue-700
-                   text-white px-5 py-2.5 rounded-lg
-                   transition"
-        >
-            + Tambah Kelas
-        </a>
+        <div class="flex flex-wrap items-center justify-start sm:justify-end gap-2">
+            <a href="{{ route('admin.import.index', ['type' => 'kelas']) }}"
+               class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-medium whitespace-nowrap flex items-center gap-2 transition text-sm">
+                <span>📤</span> Import Excel
+            </a>
+
+            <a href="{{ route('admin.kelas.create') }}"
+               class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg font-medium whitespace-nowrap transition text-sm">
+                + Tambah Kelas
+            </a>
+
+            <button type="submit" form="bulk-delete-form" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg font-medium whitespace-nowrap transition text-sm" onclick="return submitBulkDelete('kelas')">
+                🗑️ Hapus Terpilih
+            </button>
+        </div>
 
     </div>
 
@@ -90,7 +97,8 @@
 
                     <tr>
 
-                        <th class="text-left px-6 py-4 text-sm">
+                        <th class="text-center px-4 py-4 text-sm"><input type="checkbox" id="select-all" onchange="toggleAll(this)" aria-label="Pilih semua kelas"></th>
+                        <th class="text-center px-6 py-4 text-sm">
                             No
                         </th>
 
@@ -124,6 +132,8 @@
                     @forelse($classes as $index => $class)
 
                         <tr class="hover:bg-gray-50">
+
+                            <td class="px-4 py-4 text-center align-middle"><input type="checkbox" class="row-checkbox" value="{{ $class->id }}" aria-label="Pilih {{ $class->name }}"></td>
 
                             <td class="px-6 py-4">
                                 {{ $index + 1 }}
@@ -178,9 +188,9 @@
                             </td>
 
 
-                            <td class="px-6 py-4">
+                            <td class="px-6 py-4 align-middle">
 
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center justify-center gap-2">
 
                                     <a
                                         href="{{ route('admin.kelas.students', $class) }}"
@@ -208,7 +218,7 @@
                                         method="POST"
                                         action="{{ route('admin.kelas.destroy', $class) }}"
                                         onsubmit="return confirm('Yakin ingin menghapus kelas ini?')"
-                                        class="inline"
+                                        class="contents"
                                     >
 
                                         @csrf
@@ -237,7 +247,7 @@
                         <tr>
 
                             <td
-                                colspan="6"
+                                colspan="7"
                                 class="text-center
                                        py-12
                                        text-gray-500"
@@ -262,3 +272,15 @@
 </div>
 
 @endsection
+
+<form id="bulk-delete-form" method="POST" action="{{ route('admin.kelas.bulk-destroy') }}" class="hidden">
+    @csrf
+    <div id="bulk-delete-inputs"></div>
+</form>
+
+@push('scripts')
+<script>
+    function toggleAll(source) { document.querySelectorAll('.row-checkbox').forEach(checkbox => { checkbox.checked = source.checked; }); }
+    function submitBulkDelete(label) { const selected = [...document.querySelectorAll('.row-checkbox:checked')]; if (!selected.length) { alert('Pilih minimal satu data.'); return false; } if (!confirm(`Hapus ${selected.length} ${label} terpilih?`)) return false; document.getElementById('bulk-delete-inputs').innerHTML = selected.map(item => `<input type="hidden" name="selected_ids[]" value="${item.value}">`).join(''); return true; }
+</script>
+@endpush

@@ -216,8 +216,22 @@
                 Update Siswa
             </button>
 
+            <button
+                type="submit"
+                form="delete-student-form"
+                class="px-5 py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700"
+                onclick="return confirm('Hapus data siswa ini? Data yang terkait akan ikut terdampak.')"
+            >
+                Hapus Siswa
+            </button>
+
         </div>
 
+    </form>
+
+    <form id="delete-student-form" method="POST" action="{{ route('admin.siswa.destroy', $student->id) }}" class="hidden">
+        @csrf
+        @method('DELETE')
     </form>
 
 </div>

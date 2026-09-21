@@ -78,8 +78,20 @@
 
                 </button>
 
+                <button type="submit"
+                        form="delete-subject-form"
+                        class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg"
+                        onclick="return confirm('Hapus mata pelajaran ini? Jadwal dan guru terkait dapat ikut terdampak.')">
+                    Hapus Mata Pelajaran
+                </button>
+
             </div>
 
+        </form>
+
+        <form id="delete-subject-form" method="POST" action="{{ route('admin.mata-pelajaran.destroy', $subject) }}" class="hidden">
+            @csrf
+            @method('DELETE')
         </form>
 
     </div>

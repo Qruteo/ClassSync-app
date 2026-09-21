@@ -33,6 +33,10 @@
                       text-white px-5 py-2.5 rounded-lg font-medium transition text-sm">
                 + Tambah Guru
             </a>
+
+            <button type="submit" form="bulk-delete-form" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg font-medium transition text-sm" onclick="return submitBulkDelete('guru')">
+                🗑️ Hapus Terpilih
+            </button>
         </div>
 
     </div>
@@ -61,6 +65,7 @@
 
                     <tr class="border-b bg-gray-50">
 
+                        <th class="text-left px-6 py-4 text-sm"><input type="checkbox" id="select-all" onchange="toggleAll(this)"></th>
                         <th class="text-left px-6 py-4 text-sm">
                             No
                         </th>
@@ -91,6 +96,8 @@
 
                         <tr class="border-b hover:bg-gray-50">
 
+                            <td class="px-6 py-4"><input type="checkbox" class="row-checkbox" value="{{ $teacher->id }}"></td>
+
                             <td class="px-6 py-4">
                                 {{ $index + 1 }}
                             </td>
@@ -112,9 +119,9 @@
                                 @endif
                             </td>
 
-                            <td class="px-6 py-4">
+                            <td class="px-6 py-4 align-middle">
 
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center justify-center gap-2">
 
                                     <a href="{{ route('admin.guru.edit', $teacher) }}"
                                        class="inline-flex items-center gap-1.5 px-3 py-1.5
@@ -128,7 +135,7 @@
                                     <form method="POST"
                                           action="{{ route('admin.guru.destroy', $teacher) }}"
                                           onsubmit="return confirm('Hapus guru ini?')"
-                                          class="inline">
+                                          class="contents">
 
                                         @csrf
                                         @method('DELETE')
@@ -153,7 +160,7 @@
 
                         <tr>
 
-                            <td colspan="5"
+                            <td colspan="6"
                                 class="text-center py-10 text-gray-500">
 
                                 Belum ada data guru.
@@ -175,3 +182,15 @@
 </div>
 
 @endsection
+
+<form id="bulk-delete-form" method="POST" action="{{ route('admin.guru.bulk-destroy') }}" class="hidden">
+    @csrf
+    <div id="bulk-delete-inputs"></div>
+</form>
+
+@push('scripts')
+<script>
+    function toggleAll(source) { document.querySelectorAll('.row-checkbox').forEach(checkbox => { checkbox.checked = source.checked; }); }
+    function submitBulkDelete(label) { const selected = [...document.querySelectorAll('.row-checkbox:checked')]; if (!selected.length) { alert('Pilih minimal satu data.'); return false; } if (!confirm(`Hapus ${selected.length} ${label} terpilih?`)) return false; document.getElementById('bulk-delete-inputs').innerHTML = selected.map(item => `<input type="hidden" name="selected_ids[]" value="${item.value}">`).join(''); return true; }
+</script>
+@endpush

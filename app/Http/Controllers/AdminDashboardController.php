@@ -234,6 +234,22 @@ public function siswaDestroy(User $student)
         ->with('success', 'Siswa berhasil dihapus.');
 }
 
+public function siswaBulkDestroy(Request $request)
+{
+    $this->checkAdmin();
+
+    $validated = $request->validate([
+        'selected_ids' => ['required', 'array', 'min:1'],
+        'selected_ids.*' => ['integer', 'exists:users,id'],
+    ]);
+
+    User::whereIn('id', $validated['selected_ids'])
+        ->whereRaw("LOWER(role) = 'siswa'")
+        ->delete();
+
+    return redirect()->route('admin.siswa')->with('success', count($validated['selected_ids']) . ' siswa berhasil dihapus.');
+}
+
 
     /*
     |--------------------------------------------------------------------------
@@ -433,6 +449,22 @@ public function siswaDestroy(User $student)
             ->with('success', 'Data guru berhasil dihapus.');
     }
 
+    public function guruBulkDestroy(Request $request)
+    {
+        $this->checkAdmin();
+
+        $validated = $request->validate([
+            'selected_ids' => ['required', 'array', 'min:1'],
+            'selected_ids.*' => ['integer', 'exists:users,id'],
+        ]);
+
+        User::whereIn('id', $validated['selected_ids'])
+            ->whereRaw("LOWER(role) = 'guru'")
+            ->delete();
+
+        return redirect()->route('admin.guru')->with('success', count($validated['selected_ids']) . ' guru berhasil dihapus.');
+    }
+
     /*
     |--------------------------------------------------------------------------
     | KELAS
@@ -541,6 +573,20 @@ public function siswaDestroy(User $student)
         return redirect()
             ->route('admin.kelas')
             ->with('success', 'Kelas berhasil dihapus.');
+    }
+
+    public function kelasBulkDestroy(Request $request)
+    {
+        $this->checkAdmin();
+
+        $validated = $request->validate([
+            'selected_ids' => ['required', 'array', 'min:1'],
+            'selected_ids.*' => ['integer', 'exists:classes,id'],
+        ]);
+
+        ClassRoom::whereIn('id', $validated['selected_ids'])->delete();
+
+        return redirect()->route('admin.kelas')->with('success', count($validated['selected_ids']) . ' kelas berhasil dihapus.');
     }
 
     /*
@@ -697,6 +743,20 @@ public function mataPelajaranDestroy(Subject $subject)
     return redirect()
         ->route('admin.mata-pelajaran')
         ->with('success', 'Mata pelajaran berhasil dihapus.');
+}
+
+public function mataPelajaranBulkDestroy(Request $request)
+{
+    $this->checkAdmin();
+
+    $validated = $request->validate([
+        'selected_ids' => ['required', 'array', 'min:1'],
+        'selected_ids.*' => ['integer', 'exists:subjects,id'],
+    ]);
+
+    Subject::whereIn('id', $validated['selected_ids'])->delete();
+
+    return redirect()->route('admin.mata-pelajaran')->with('success', count($validated['selected_ids']) . ' mata pelajaran berhasil dihapus.');
 }
 
    /*
@@ -926,6 +986,20 @@ public function jadwalDestroy(Schedule $schedule)
     return redirect()
         ->route('admin.jadwal')
         ->with('success', 'Jadwal berhasil dihapus.');
+}
+
+public function jadwalBulkDestroy(Request $request)
+{
+    $this->checkAdmin();
+
+    $validated = $request->validate([
+        'selected_ids' => ['required', 'array', 'min:1'],
+        'selected_ids.*' => ['integer', 'exists:schedules,id'],
+    ]);
+
+    Schedule::whereIn('id', $validated['selected_ids'])->delete();
+
+    return redirect()->route('admin.jadwal')->with('success', count($validated['selected_ids']) . ' jadwal berhasil dihapus.');
 }
 
     /*
@@ -1371,7 +1445,8 @@ public function jadwalDestroy(Schedule $schedule)
             'total_today' => 0,
             'ongoing' => 0,
             'completed_today' => 0,
-            'missed_or_late' => 0,
+            'late' => 0,
+            'missed' => 0,
         ];
 
         // Format baris dari ClassSession (Realtime ongoing & Historical)
@@ -1425,7 +1500,7 @@ public function jadwalDestroy(Schedule $schedule)
             }
 
             if ($isToday && $isLate) {
-                $kpi['missed_or_late']++;
+                $kpi['late']++;
             }
 
             // Rekap kehadiran siswa
@@ -1492,7 +1567,7 @@ public function jadwalDestroy(Schedule $schedule)
                     $statusKey = 'missed';
                     $statusLabel = 'Tidak Absen Sama Sekali';
                     $statusBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
-                    $kpi['missed_or_late']++;
+                    $kpi['missed']++;
                 } elseif ($now->greaterThanOrEqualTo($schedStart->copy()->subMinutes(15))) {
                     // Waktu sudah masuk (atau dalam toleransi), tapi belum scan
                     $statusKey = 'pending';
@@ -1502,7 +1577,7 @@ public function jadwalDestroy(Schedule $schedule)
                     $statusBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
                     $isLive = true;
                     if ($now->greaterThan($schedStart->copy()->addMinutes(15))) {
-                        $kpi['missed_or_late']++;
+                        $kpi['missed']++;
                     }
                 }
 

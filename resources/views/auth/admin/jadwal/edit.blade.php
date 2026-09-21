@@ -202,10 +202,22 @@
 
                     </a>
 
+                    <button type="submit"
+                            form="delete-schedule-form"
+                            class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg"
+                            onclick="return confirm('Hapus jadwal ini? Sesi terkait dapat ikut terdampak.')">
+                        Hapus Jadwal
+                    </button>
+
                 </div>
 
             </div>
 
+        </form>
+
+        <form id="delete-schedule-form" method="POST" action="{{ route('admin.jadwal.destroy', $schedule) }}" class="hidden">
+            @csrf
+            @method('DELETE')
         </form>
 
     </div>

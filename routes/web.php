@@ -115,6 +115,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/siswa', [AdminDashboardController::class, 'siswa'])->name('siswa');
         Route::get('/siswa/create', [AdminDashboardController::class, 'siswaCreate'])->name('siswa.create');
         Route::post('/siswa', [AdminDashboardController::class, 'siswaStore'])->name('siswa.store');
+        Route::post('/siswa/bulk-delete', [AdminDashboardController::class, 'siswaBulkDestroy'])->name('siswa.bulk-destroy');
         Route::get('/siswa/{student}/edit', [AdminDashboardController::class, 'siswaEdit'])->name('siswa.edit');
         Route::put('/siswa/{student}', [AdminDashboardController::class, 'siswaUpdate'])->name('siswa.update');
         Route::delete('/siswa/{student}', [AdminDashboardController::class, 'siswaDestroy'])->name('siswa.destroy');
@@ -125,6 +126,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/guru', [AdminDashboardController::class, 'guru'])->name('guru');
         Route::get('/guru/create', [AdminDashboardController::class, 'guruCreate'])->name('guru.create');
         Route::post('/guru', [AdminDashboardController::class, 'guruStore'])->name('guru.store');
+        Route::post('/guru/bulk-delete', [AdminDashboardController::class, 'guruBulkDestroy'])->name('guru.bulk-destroy');
         Route::get('/guru/{teacher}/edit', [AdminDashboardController::class, 'guruEdit'])->name('guru.edit');
         Route::put('/guru/{teacher}', [AdminDashboardController::class, 'guruUpdate'])->name('guru.update');
         Route::delete('/guru/{teacher}', [AdminDashboardController::class, 'guruDestroy'])->name('guru.destroy');
@@ -135,6 +137,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/kelas', [AdminDashboardController::class, 'kelas'])->name('kelas');
         Route::get('/kelas/create', [AdminDashboardController::class, 'kelasCreate'])->name('kelas.create');
         Route::post('/kelas', [AdminDashboardController::class, 'kelasStore'])->name('kelas.store');
+        Route::post('/kelas/bulk-delete', [AdminDashboardController::class, 'kelasBulkDestroy'])->name('kelas.bulk-destroy');
         Route::get('/kelas/{classRoom}/edit', [AdminDashboardController::class, 'kelasEdit'])->name('kelas.edit');
         Route::put('/kelas/{classRoom}', [AdminDashboardController::class, 'kelasUpdate'])->name('kelas.update');
         Route::delete('/kelas/{classRoom}', [AdminDashboardController::class, 'kelasDestroy'])->name('kelas.destroy');
@@ -152,6 +155,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/mata-pelajaran', [AdminDashboardController::class, 'mataPelajaran'])->name('mata-pelajaran');
         Route::get('/mata-pelajaran/create', [AdminDashboardController::class, 'mataPelajaranCreate'])->name('mata-pelajaran.create');
         Route::post('/mata-pelajaran', [AdminDashboardController::class, 'mataPelajaranStore'])->name('mata-pelajaran.store');
+        Route::post('/mata-pelajaran/bulk-delete', [AdminDashboardController::class, 'mataPelajaranBulkDestroy'])->name('mata-pelajaran.bulk-destroy');
         Route::get('/mata-pelajaran/{subject}/edit', [AdminDashboardController::class, 'mataPelajaranEdit'])->name('mata-pelajaran.edit');
         Route::put('/mata-pelajaran/{subject}', [AdminDashboardController::class, 'mataPelajaranUpdate'])->name('mata-pelajaran.update');
         Route::delete('/mata-pelajaran/{subject}', [AdminDashboardController::class, 'mataPelajaranDestroy'])->name('mata-pelajaran.destroy');
@@ -162,6 +166,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/jadwal', [AdminDashboardController::class, 'jadwal'])->name('jadwal');
         Route::get('/jadwal/create', [AdminDashboardController::class, 'jadwalCreate'])->name('jadwal.create');
         Route::post('/jadwal', [AdminDashboardController::class, 'jadwalStore'])->name('jadwal.store');
+        Route::post('/jadwal/bulk-delete', [AdminDashboardController::class, 'jadwalBulkDestroy'])->name('jadwal.bulk-destroy');
         Route::get('/jadwal/{schedule}/edit', [AdminDashboardController::class, 'jadwalEdit'])->name('jadwal.edit');
         Route::put('/jadwal/{schedule}', [AdminDashboardController::class, 'jadwalUpdate'])->name('jadwal.update');
         Route::delete('/jadwal/{schedule}', [AdminDashboardController::class, 'jadwalDestroy'])->name('jadwal.destroy');

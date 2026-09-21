@@ -66,7 +66,7 @@
 
 
     <!-- ================= KPI CARDS ================= -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <!-- ONGOING REALTIME -->
         <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-5 relative overflow-hidden">
             <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
@@ -105,21 +105,40 @@
             </div>
         </div>
 
-        <!-- LATE / MISSED TODAY -->
+        <!-- LATE TODAY -->
         <div class="bg-white rounded-2xl border border-amber-100 shadow-sm p-5 relative overflow-hidden">
             <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-500"></div>
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">
-                        Terlambat / Belum Masuk
+                        Terlambat
                     </p>
                     <p id="kpi-late" class="text-3xl font-extrabold text-slate-900 mt-2">
                         0
                     </p>
-                    <p class="text-xs text-slate-400 mt-1">Perlu perhatian piket</p>
+                    <p class="text-xs text-slate-400 mt-1">Guru masuk melewati toleransi</p>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl">
                     ⚠️
+                </div>
+            </div>
+        </div>
+
+        <!-- MISSED TODAY -->
+        <div class="bg-white rounded-2xl border border-rose-100 shadow-sm p-5 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-1.5 h-full bg-rose-500"></div>
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-rose-600">
+                        Tidak Absen
+                    </p>
+                    <p id="kpi-missed" class="text-3xl font-extrabold text-slate-900 mt-2">
+                        0
+                    </p>
+                    <p class="text-xs text-slate-400 mt-1">Guru tidak membuka sesi</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl">
+                    🚫
                 </div>
             </div>
         </div>
@@ -489,7 +508,8 @@
         if (!kpi) return;
         document.getElementById('kpi-ongoing').innerText = kpi.ongoing ?? 0;
         document.getElementById('kpi-completed').innerText = kpi.completed_today ?? 0;
-        document.getElementById('kpi-late').innerText = kpi.missed_or_late ?? 0;
+        document.getElementById('kpi-late').innerText = kpi.late ?? 0;
+        document.getElementById('kpi-missed').innerText = kpi.missed ?? 0;
         document.getElementById('kpi-total-today').innerText = kpi.total_today ?? 0;
     }
 

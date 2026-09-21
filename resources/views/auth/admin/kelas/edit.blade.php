@@ -91,8 +91,20 @@
 
                 </button>
 
+                <button type="submit"
+                        form="delete-class-form"
+                        class="px-5 py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700"
+                        onclick="return confirm('Hapus kelas ini? Data siswa dan jadwal terkait dapat ikut terdampak.')">
+                    Hapus Kelas
+                </button>
+
             </div>
 
+        </form>
+
+        <form id="delete-class-form" method="POST" action="{{ route('admin.kelas.destroy', $class) }}" class="hidden">
+            @csrf
+            @method('DELETE')
         </form>
 
     </div>
