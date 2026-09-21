@@ -138,7 +138,7 @@
                                     @elseif($type === 'guru')
                                         <div>
                                             <span class="font-bold text-slate-900 block">{{ $d['nama'] ?: '-' }}</span>
-                                            <span class="text-xs text-slate-500">Email: {{ $d['email'] }} | Kode Guru: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-blue-700 font-bold">{{ $d['kode_guru'] }}</code></span>
+                                            <span class="text-xs text-slate-500">Email: {{ $d['email'] }} | Kode Guru: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-blue-700 font-bold">{{ $d['kode_guru'] }}</code> | Subject ID: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-emerald-700 font-bold">{{ $d['subject_id'] ?? 'Umum' }}</code> ({{ $d['subject_name'] ?? 'Umum' }})</span>
                                         </div>
                                     @elseif($type === 'kelas')
                                         <div>

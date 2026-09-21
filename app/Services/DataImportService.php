@@ -134,6 +134,7 @@ class DataImportService
                 if (!in_array('nama', $headers)) $errors[] = "Kolom 'Nama' tidak ditemukan.";
                 if (!in_array('email', $headers)) $errors[] = "Kolom 'Email' tidak ditemukan.";
                 if (!in_array('kode_guru', $headers)) $errors[] = "Kolom 'Kode Guru' (misal kode 2 huruf) tidak ditemukan.";
+                if (!in_array('subject_id', $headers)) $errors[] = "Kolom 'Subject ID' wajib ada dan harus mengacu ke ID pada tabel mata pelajaran.";
                 break;
 
             case 'kelas':
@@ -225,6 +226,7 @@ class DataImportService
         $existingUsersEmail = User::pluck('id', 'email')->mapWithKeys(fn($id, $e) => [strtolower(trim($e)) => $id])->all();
         $existingUsersNis = User::whereNotNull('nis')->pluck('id', 'nis')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
         $existingSubjects = Subject::pluck('id', 'name')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
+        $subjectIds = Subject::pluck('name', 'id')->all();
 
         // Time slots generation for schedule
         $day = $options['day'] ?? 'Senin';
@@ -284,6 +286,7 @@ class DataImportService
                 $nama = trim($row['nama'] ?? '');
                 $email = strtolower(trim($row['email'] ?? ''));
                 $kodeGuru = strtoupper(trim($row['kode_guru'] ?? ''));
+                $subjectId = trim($row['subject_id'] ?? '');
                 $password = trim($row['password'] ?? '12345678');
 
                 if (empty($nama)) $errors[] = "Nama tidak boleh kosong.";
@@ -294,6 +297,12 @@ class DataImportService
                 }
                 if (empty($kodeGuru)) {
                     $errors[] = "Kode guru tidak boleh kosong.";
+                }
+
+                if ($subjectId !== '') {
+                    if (!ctype_digit($subjectId) || !isset($subjectIds[(int) $subjectId])) {
+                        $errors[] = "Subject ID '$subjectId' tidak ditemukan pada tabel mata pelajaran.";
+                    }
                 }
 
                 if (!empty($kodeGuru) && isset($seenKeys['kode'][$kodeGuru])) {
@@ -317,6 +326,8 @@ class DataImportService
                     'nama' => $nama,
                     'email' => $email,
                     'kode_guru' => $kodeGuru,
+                    'subject_id' => $subjectId !== '' ? (int) $subjectId : null,
+                    'subject_name' => $subjectId !== '' ? ($subjectIds[(int) $subjectId] ?? '-') : 'Umum',
                     'password' => $password,
                 ];
 
@@ -588,9 +599,22 @@ class DataImportService
 
                             $teacher = $user->teacher;
                             if ($teacher) {
-                                $teacher->update(['teacher_code' => $kodeGuru]);
+                                $teacher->update([
+                                    'teacher_code' => $kodeGuru,
+                                    'subject_id' => $data['subject_id'],
+                                ]);
+
+                                if (!empty($data['subject_id'])) {
+                                    $teacher->schedules()->update([
+                                        'subject_id' => $data['subject_id'],
+                                    ]);
+                                }
                             } else {
-                                Teacher::create(['user_id' => $user->id, 'teacher_code' => $kodeGuru]);
+                                Teacher::create([
+                                    'user_id' => $user->id,
+                                    'teacher_code' => $kodeGuru,
+                                    'subject_id' => $data['subject_id'],
+                                ]);
                             }
                             $report['updated']++;
                         } else {
@@ -607,6 +631,7 @@ class DataImportService
                         Teacher::create([
                             'user_id' => $user->id,
                             'teacher_code' => $kodeGuru,
+                            'subject_id' => $data['subject_id'],
                         ]);
                         $report['inserted']++;
                     }
@@ -710,10 +735,13 @@ class DataImportService
                 break;
 
             case 'guru':
-                $csv .= "nama,email,kode_guru,password\n";
-                $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,AD,guru12345\n";
-                $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN,guru12345\n";
-                $csv .= "Bambang Wijaya S.Pd,bambang@classsync.sch.id,BW,guru12345\n";
+                $sampleSubjectIds = Subject::orderBy('id')->limit(2)->pluck('id')->values();
+                $subjectIdOne = $sampleSubjectIds->get(0, '');
+                $subjectIdTwo = $sampleSubjectIds->get(1, '');
+                $csv .= "nama,email,kode_guru,subject_id,password\n";
+                $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,AD,{$subjectIdOne},guru12345\n";
+                $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN,{$subjectIdTwo},guru12345\n";
+                $csv .= "Bambang Wijaya S.Pd,bambang@classsync.sch.id,BW,,guru12345\n";
                 break;
 
             case 'kelas':
