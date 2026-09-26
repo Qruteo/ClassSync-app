@@ -134,13 +134,13 @@
 
                 </div>
 
-                <!-- ALTERNATIVE: UPLOAD QR IMAGE -->
+                <!-- ALTERNATIVE: UPLOAD QR IMAGE 
                 <div class="mt-3 text-center">
                     <label for="qr-file-input" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition border border-slate-300 shadow-xs">
                         <span>📁</span> Unggah Foto / Screenshot QR
                     </label>
                     <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="onFileSelected(this)">
-                </div>
+                </div>-->
 
 
                 <!-- INFORMATION -->
@@ -451,7 +451,7 @@
             // Biarkan kosong agar tidak membebani log per frame
         }
 
-        // Handler untuk upload file gambar QR
+        /*// Handler untuk upload file gambar QR
         window.onFileSelected = function(input) {
             if (!input.files || input.files.length === 0) return;
             const file = input.files[0];
@@ -469,7 +469,7 @@
                     console.error('File scan error:', err);
                     setStatus('QR Code tidak terdeteksi pada gambar. Pastikan gambar jelas.', 'error');
                 });
-        };
+        };*/
 
         // Inisialisasi scanner
         window.html5QrCode = new Html5Qrcode("reader");
