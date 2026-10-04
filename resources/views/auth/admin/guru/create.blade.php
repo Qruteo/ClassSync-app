@@ -76,7 +76,7 @@
             <div class="mb-5">
 
                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                    Teacher Code
+                    Kode Guru
                 </label>
 
                 <input
@@ -87,11 +87,11 @@
                     class="w-full rounded-lg border-gray-300
                            focus:border-blue-500
                            focus:ring-blue-500"
-                    placeholder="Contoh: GURU001"
+                    placeholder="Contoh: AD, AS atau G01, G02"
                 >
 
                 <p class="text-xs text-gray-500 mt-1">
-                    Kode guru harus unik.
+                    Guru dapat memiliki lebih dari 1 kode guru. Pisahkan dengan tanda koma (contoh: <strong>AD, AS</strong>).
                 </p>
 
             </div>

@@ -82,23 +82,12 @@ class AdminImportController extends Controller
                 'string',
                 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu',
             ],
-            'mode' => [
-                'nullable',
-                'string',
-                'in:biasa_40,insidentil_30',
-            ],
-            'start_time' => [
-                'nullable',
-                'string',
-            ],
         ]);
 
         $file = $request->file('file');
         $type = $request->input('type');
         $options = [
             'day' => $request->input('day', 'Senin'),
-            'mode' => $request->input('mode', 'biasa_40'),
-            'start_time' => $request->input('start_time', '07:00'),
         ];
 
         // Validasi awal ukuran file

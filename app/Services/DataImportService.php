@@ -66,6 +66,73 @@ class DataImportService
     }
 
     /**
+     * Check if first column cell indicates a start time row
+     */
+    private function isStartTimeIdentifier(string $val): bool
+    {
+        $clean = strtolower(trim(preg_replace('/[^a-zA-Z0-9]/', '', $val)));
+        return in_array($clean, [
+            'jammulai', 'waktumulai', 'mulai', 'starttime', 'start', 'mulaijp', 'waktuawal', 'jamawal'
+        ], true);
+    }
+
+    /**
+     * Check if first column cell indicates an end time row
+     */
+    private function isEndTimeIdentifier(string $val): bool
+    {
+        $clean = strtolower(trim(preg_replace('/[^a-zA-Z0-9]/', '', $val)));
+        return in_array($clean, [
+            'jamselesai', 'waktuselesai', 'selesai', 'endtime', 'end', 'selesaijp', 'waktuakhir', 'jamakhir'
+        ], true);
+    }
+
+    /**
+     * Parse and normalize time value to HH:MM format
+     */
+    private function parseTimeValue($val): ?string
+    {
+        if ($val === null) {
+            return null;
+        }
+
+        if ($val instanceof \DateTimeInterface) {
+            return $val->format('H:i');
+        }
+
+        $str = trim((string)$val);
+        if ($str === '' || $str === '-' || strtolower($str) === 'kosong') {
+            return null;
+        }
+
+        // If numeric decimal from Excel (fraction of 24h day)
+        if (is_numeric($str) && (float)$str >= 0 && (float)$str < 1) {
+            $totalSeconds = (int) round((float)$str * 86400);
+            $hours = (int) floor($totalSeconds / 3600);
+            $minutes = (int) floor(($totalSeconds % 3600) / 60);
+            return sprintf('%02d:%02d', $hours, $minutes);
+        }
+
+        // Replace dot with colon (Indonesian time format e.g. 07.00 -> 07:00)
+        $normalized = str_replace('.', ':', $str);
+
+        if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $normalized, $matches)) {
+            $h = (int)$matches[1];
+            $m = (int)$matches[2];
+            if ($h >= 0 && $h <= 23 && $m >= 0 && $m <= 59) {
+                return sprintf('%02d:%02d', $h, $m);
+            }
+        }
+
+        $ts = strtotime($str);
+        if ($ts !== false) {
+            return date('H:i', $ts);
+        }
+
+        return null;
+    }
+
+    /**
      * Parse spreadsheet file into raw data rows
      */
     public function readSpreadsheet(string $filePath): array
@@ -221,18 +288,139 @@ class DataImportService
         $seenKeys = [];
 
         // Pre-fetch reference data for validation
-        $teachersMap = Teacher::with(['user', 'subject'])->get()->keyBy(fn($t) => strtoupper(trim($t->teacher_code)));
+        $teachersMap = [];
+        foreach (Teacher::with(['user', 'subject'])->get() as $t) {
+            foreach ($t->codes as $code) {
+                $teachersMap[$code] = $t;
+            }
+        }
         $classesMap = ClassRoom::all()->keyBy(fn($c) => strtoupper(trim($c->name)));
         $existingUsersEmail = User::pluck('id', 'email')->mapWithKeys(fn($id, $e) => [strtolower(trim($e)) => $id])->all();
         $existingUsersNis = User::whereNotNull('nis')->pluck('id', 'nis')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
         $existingSubjects = Subject::pluck('id', 'name')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
         $subjectIds = Subject::pluck('name', 'id')->all();
 
-        // Time slots generation for schedule
+        // Schedule day & timeslot configuration
         $day = $options['day'] ?? 'Senin';
-        $timeMode = $options['mode'] ?? 'biasa_40';
-        $startTime = $options['start_time'] ?? '07:00';
-        $timeSlots = $this->generateTimeSlots($startTime, $timeMode);
+        $extractedTimeSlots = [];
+
+        if ($type === 'schedule') {
+            $startTimeRow = null;
+            $endTimeRow = null;
+            $startTimeIdx = null;
+            $endTimeIdx = null;
+
+            foreach ($rows as $idx => $r) {
+                $firstCol = trim((string)($r['kelas'] ?? $r['nama_kelas'] ?? ''));
+                if ($startTimeRow === null && $this->isStartTimeIdentifier($firstCol)) {
+                    $startTimeRow = $r;
+                    $startTimeIdx = $idx;
+                } elseif ($endTimeRow === null && $this->isEndTimeIdentifier($firstCol)) {
+                    $endTimeRow = $r;
+                    $endTimeIdx = $idx;
+                }
+            }
+
+            // Fallback: If not found by keyword, check if the first 2 rows have time values
+            if (($startTimeRow === null || $endTimeRow === null) && count($rows) >= 2) {
+                $row0HasTime = $this->parseTimeValue($rows[0]['jp_1'] ?? $rows[0]['jp1'] ?? null) !== null;
+                $row1HasTime = $this->parseTimeValue($rows[1]['jp_1'] ?? $rows[1]['jp1'] ?? null) !== null;
+                if ($row0HasTime && $row1HasTime) {
+                    if ($startTimeRow === null) {
+                        $startTimeRow = $rows[0];
+                        $startTimeIdx = 0;
+                    }
+                    if ($endTimeRow === null) {
+                        $endTimeRow = $rows[1];
+                        $endTimeIdx = 1;
+                    }
+                }
+            }
+
+            if ($startTimeRow === null && $endTimeRow === null) {
+                return [
+                    'status' => 'error',
+                    'message' => "Spreadsheet jadwal harus menyertakan baris 'jam_mulai' (waktu mulai tiap JP) dan baris 'jam_selesai' (waktu selesai tiap JP). Silakan unduh template sample terbaru untuk panduan format.",
+                ];
+            }
+
+            if ($startTimeRow === null) {
+                return [
+                    'status' => 'error',
+                    'message' => "Baris 'jam_mulai' (waktu mulai tiap JP) tidak ditemukan pada spreadsheet jadwal.",
+                ];
+            }
+
+            if ($endTimeRow === null) {
+                return [
+                    'status' => 'error',
+                    'message' => "Baris 'jam_selesai' (waktu selesai tiap JP) tidak ditemukan pada spreadsheet jadwal.",
+                ];
+            }
+
+            // Parse time for each JP column
+            $timeSlotErrors = [];
+            for ($jp = 1; $jp <= 10; $jp++) {
+                $colKey = "jp_$jp";
+                if (!in_array($colKey, $headers) && !in_array("jp$jp", $headers)) {
+                    continue;
+                }
+
+                $sVal = $this->parseTimeValue($startTimeRow[$colKey] ?? $startTimeRow["jp$jp"] ?? null);
+                $eVal = $this->parseTimeValue($endTimeRow[$colKey] ?? $endTimeRow["jp$jp"] ?? null);
+
+                if ($sVal && $eVal) {
+                    if ($sVal >= $eVal) {
+                        $timeSlotErrors[] = "JP $jp: Jam mulai ($sVal) harus lebih awal dari jam selesai ($eVal).";
+                    } else {
+                        $extractedTimeSlots[$jp] = [
+                            'jp' => $jp,
+                            'start' => $sVal,
+                            'end' => $eVal,
+                            'label' => "JP $jp ($sVal - $eVal)",
+                        ];
+                    }
+                } elseif ($sVal && !$eVal) {
+                    $timeSlotErrors[] = "JP $jp: Jam mulai diisi ($sVal) tetapi jam selesai kosong.";
+                } elseif (!$sVal && $eVal) {
+                    $timeSlotErrors[] = "JP $jp: Jam selesai diisi ($eVal) tetapi jam mulai kosong.";
+                }
+            }
+
+            if (!empty($timeSlotErrors)) {
+                return [
+                    'status' => 'error',
+                    'message' => 'Format waktu jam pelajaran pada file Excel tidak valid: ' . implode(' ', $timeSlotErrors),
+                ];
+            }
+
+            if (empty($extractedTimeSlots)) {
+                return [
+                    'status' => 'error',
+                    'message' => "Tidak ditemukan waktu JP yang valid pada baris 'jam_mulai' dan 'jam_selesai'. Pastikan waktu diisi dalam format jam valid (contoh: 07:00).",
+                ];
+            }
+
+            // Exclude the time rows from class data rows
+            $timeRowIndices = array_filter([$startTimeIdx, $endTimeIdx], fn($idx) => $idx !== null);
+            $filteredRows = [];
+            foreach ($rows as $idx => $r) {
+                if (in_array($idx, $timeRowIndices, true)) {
+                    continue;
+                }
+                $filteredRows[] = $r;
+            }
+            $rows = $filteredRows;
+
+            if (empty($rows)) {
+                return [
+                    'status' => 'error',
+                    'message' => "File spreadsheet hanya berisi baris waktu ('jam_mulai' dan 'jam_selesai'), tidak ada data baris kelas/jadwal untuk di-import.",
+                ];
+            }
+
+            $summary['total'] = count($rows);
+        }
 
         foreach ($rows as $index => $row) {
             $rowNum = $row['_row_num'] ?? ($index + 2);
@@ -246,7 +434,7 @@ class DataImportService
                 $email = strtolower(trim($row['email'] ?? ''));
                 $nis = strtoupper(trim($row['nis'] ?? ''));
                 $kelasStr = trim($row['kelas'] ?? $row['nama_kelas'] ?? '');
-                $password = trim($row['password'] ?? '12345678');
+                $password = trim($row['password'] ?? '');
 
                 if (empty($nama)) $errors[] = "Nama tidak boleh kosong.";
                 if (empty($email)) {
@@ -273,6 +461,12 @@ class DataImportService
                     $dupReason = "NIS '$nis' sudah terdaftar di database.";
                 }
 
+                if (!$isDuplicate && $password === '') {
+                    $errors[] = 'Password wajib diisi untuk akun baru.';
+                } elseif (!$isDuplicate && mb_strlen($password) < 8) {
+                    $errors[] = 'Password akun baru minimal 8 karakter.';
+                }
+
                 $rowData = [
                     'row_num' => $rowNum,
                     'nama' => $nama,
@@ -285,9 +479,9 @@ class DataImportService
             } elseif ($type === 'guru') {
                 $nama = trim($row['nama'] ?? '');
                 $email = strtolower(trim($row['email'] ?? ''));
-                $kodeGuru = strtoupper(trim($row['kode_guru'] ?? ''));
+                $kodeGuruRaw = trim($row['kode_guru'] ?? '');
                 $subjectId = trim($row['subject_id'] ?? '');
-                $password = trim($row['password'] ?? '12345678');
+                $password = trim($row['password'] ?? '');
 
                 if (empty($nama)) $errors[] = "Nama tidak boleh kosong.";
                 if (empty($email)) {
@@ -295,8 +489,16 @@ class DataImportService
                 } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $errors[] = "Format email tidak valid ($email).";
                 }
-                if (empty($kodeGuru)) {
+
+                $inputCodes = [];
+                if (empty($kodeGuruRaw)) {
                     $errors[] = "Kode guru tidak boleh kosong.";
+                } else {
+                    $parts = preg_split('/[\s,\/]+/', $kodeGuruRaw, -1, PREG_SPLIT_NO_EMPTY);
+                    $inputCodes = array_values(array_unique(array_map('strtoupper', $parts)));
+                    if (empty($inputCodes)) {
+                        $errors[] = "Kode guru tidak valid.";
+                    }
                 }
 
                 if ($subjectId !== '') {
@@ -305,30 +507,98 @@ class DataImportService
                     }
                 }
 
-                if (!empty($kodeGuru) && isset($seenKeys['kode'][$kodeGuru])) {
-                    $isDuplicate = true;
-                    $dupReason = "Kode guru '$kodeGuru' duplikat di dalam file.";
-                } else {
-                    $seenKeys['kode'][$kodeGuru] = true;
+                // ── Duplicate / conflict checks ─────────────────────────────
+                // Step 1: code already seen in THIS file?
+                foreach ($inputCodes as $c) {
+                    if (isset($seenKeys['kode'][$c])) {
+                        $isDuplicate = true;
+                        $dupReason = "Kode guru '$c' duplikat di dalam file.";
+                        break;
+                    }
+                }
+                if (!$isDuplicate) {
+                    foreach ($inputCodes as $c) {
+                        $seenKeys['kode'][$c] = true;
+                    }
                 }
 
-                if (!$isDuplicate && !empty($email) && isset($existingUsersEmail[$email])) {
-                    $isDuplicate = true;
-                    $dupReason = "Email '$email' sudah terdaftar di database.";
+                // Step 2: find the existing DB teacher that owns this email (if any)
+                $existingTeacherRecord = null;
+                if (!$isDuplicate && !empty($email)) {
+                    // Look through teachersMap values (may share same Teacher instance)
+                    foreach ($teachersMap as $mapCode => $t) {
+                        if ($t->user && strtolower(trim($t->user->email)) === $email) {
+                            $existingTeacherRecord = $t;
+                            break;
+                        }
+                    }
+
+                    // Email exists but belongs to a non-teacher user?
+                    if ($existingTeacherRecord === null && isset($existingUsersEmail[$email])) {
+                        $isDuplicate = true;
+                        $dupReason = "Email '$email' sudah terdaftar sebagai pengguna lain (bukan guru).";
+                    }
                 }
-                if (!$isDuplicate && !empty($kodeGuru) && isset($teachersMap[$kodeGuru])) {
-                    $isDuplicate = true;
-                    $dupReason = "Kode guru '$kodeGuru' sudah terdaftar di database.";
+
+                // Step 3: check each input code – does it already belong to a DIFFERENT teacher?
+                if (!$isDuplicate) {
+                    foreach ($inputCodes as $c) {
+                        if (isset($teachersMap[$c])) {
+                            $ownerTeacher = $teachersMap[$c];
+                            // Same teacher → fine (existing code, will be kept/updated)
+                            if ($existingTeacherRecord && $ownerTeacher->id === $existingTeacherRecord->id) {
+                                continue;
+                            }
+                            $isDuplicate = true;
+                            $dupReason = "Kode guru '$c' sudah digunakan oleh guru lain (" . ($ownerTeacher->user->name ?? 'Guru lain') . ").";
+                            break;
+                        }
+                    }
                 }
+
+                // Step 4: same email matches existing teacher → only flag as duplicate
+                //         when BOTH codes AND subject_id are IDENTICAL (no change at all)
+                $isUpdate = false;
+                if (!$isDuplicate && $existingTeacherRecord) {
+                    $existingCodes     = $existingTeacherRecord->codes;
+                    $existingSubjectId = $existingTeacherRecord->subject_id;
+                    $inputSubjectId    = $subjectId !== '' ? (int) $subjectId : null;
+
+                    $hasNewCodes    = !empty(array_diff($inputCodes, $existingCodes));
+                    $hasDroppedCode = !empty(array_diff($existingCodes, $inputCodes));
+                    $subjectChanged = ($inputSubjectId !== $existingSubjectId);
+
+                    if (!$hasNewCodes && !$hasDroppedCode && !$subjectChanged) {
+                        // Kode DAN subject identik → tidak ada perubahan berarti
+                        $isDuplicate = true;
+                        $dupReason   = "Email '$email' dengan kode (" . implode(', ', $existingCodes) . ") dan subject yang sama sudah ada di database (tidak ada perubahan).";
+                    } else {
+                        // Ada kode baru/berubah ATAU subject berubah → valid sebagai update
+                        $isUpdate = true;
+                        $isDuplicate = true;
+                        $dupReason = "Data guru '$email' sudah ada dan akan diperbarui hanya jika strategi Update dipilih.";
+                    }
+                }
+
+                if (!$isDuplicate && $password === '') {
+                    $errors[] = 'Password wajib diisi untuk akun baru.';
+                } elseif (!$isDuplicate && mb_strlen($password) < 8) {
+                    $errors[] = 'Password akun baru minimal 8 karakter.';
+                }
+                // ────────────────────────────────────────────────────────────
+
+                $formattedKodeGuru = implode(', ', $inputCodes);
 
                 $rowData = [
-                    'row_num' => $rowNum,
-                    'nama' => $nama,
-                    'email' => $email,
-                    'kode_guru' => $kodeGuru,
-                    'subject_id' => $subjectId !== '' ? (int) $subjectId : null,
+                    'row_num'      => $rowNum,
+                    'nama'         => $nama,
+                    'email'        => $email,
+                    'kode_guru'    => $formattedKodeGuru,
+                    'codes'        => $inputCodes,
+                    'is_update'    => $isUpdate,   // true → same teacher, new/changed codes
+                    'subject_id'   => $subjectId !== '' ? (int) $subjectId : null,
                     'subject_name' => $subjectId !== '' ? ($subjectIds[(int) $subjectId] ?? '-') : 'Umum',
-                    'password' => $password,
+                    'password'     => $password,
                 ];
 
             } elseif ($type === 'kelas') {
@@ -393,14 +663,17 @@ class DataImportService
                     if ($code !== '' && $code !== '-' && $code !== 'KOSONG') {
                         if (!isset($teachersMap[$code])) {
                             $errors[] = "JP $jp: Kode guru '$code' tidak ditemukan di database.";
+                        } elseif (!isset($extractedTimeSlots[$jp])) {
+                            $errors[] = "JP $jp: Terisi kode guru '$code' tetapi waktu JP $jp belum ditentukan pada baris jam_mulai & jam_selesai.";
                         } else {
                             $teacher = $teachersMap[$code];
-                            $timeInfo = $timeSlots[$jp - 1] ?? null;
+                            $timeInfo = $extractedTimeSlots[$jp];
                             $slots[] = [
                                 'jp' => $jp,
                                 'kode_guru' => $code,
                                 'teacher_id' => $teacher->id,
                                 'teacher_name' => $teacher->user->name ?? $code,
+                                'subject_id' => $teacher->subject_id,
                                 'start_time' => $timeInfo['start'],
                                 'end_time' => $timeInfo['end'],
                             ];
@@ -412,8 +685,17 @@ class DataImportService
                     $errors[] = "Semua JP (1-10) kosong pada baris ini.";
                 }
 
+                // Check file duplicate for same class
+                $classKey = strtoupper($kelasStr);
+                if (isset($seenKeys['schedule_class'][$classKey])) {
+                    $isDuplicate = true;
+                    $dupReason = "Kelas '$kelasStr' duplikat di dalam file spreadsheet.";
+                } else {
+                    $seenKeys['schedule_class'][$classKey] = true;
+                }
+
                 // Check DB duplicate schedule for class & day
-                if ($classObj) {
+                if (!$isDuplicate && $classObj) {
                     $hasDbSched = Schedule::where('class_id', $classObj->id)->where('day', $day)->exists();
                     if ($hasDbSched) {
                         $isDuplicate = true;
@@ -426,7 +708,6 @@ class DataImportService
                     'kelas' => $kelasStr,
                     'class_id' => $classObj?->id,
                     'day' => $day,
-                    'mode' => $timeMode,
                     'slots' => $slots,
                 ];
             }
@@ -456,6 +737,7 @@ class DataImportService
             'status' => 'success',
             'type' => $type,
             'options' => $options,
+            'time_slots' => array_values($extractedTimeSlots),
             'summary' => $summary,
             'rows' => $processedRows,
         ];
@@ -508,7 +790,9 @@ class DataImportService
         DB::beginTransaction();
 
         try {
-            $defaultSubject = Subject::firstOrCreate(['name' => 'Umum']);
+            $defaultSubject = $type === 'schedule'
+                ? Subject::firstOrCreate(['name' => 'Umum'])
+                : null;
 
             foreach ($rows as $item) {
                 $status = $item['status'];
@@ -581,18 +865,33 @@ class DataImportService
                     }
 
                 } elseif ($type === 'guru') {
-                    $email = $data['email'];
+                    $email    = $data['email'];
                     $kodeGuru = $data['kode_guru'];
+                    $isUpdate = $data['is_update'] ?? false;
+
+                    // Locate existing user by email (primary key for guru lookup)
                     $user = User::where('email', $email)->first();
 
+                    // Fallback: find by code (handles edge cases from older records)
                     if (!$user) {
-                        $teacher = Teacher::where('teacher_code', $kodeGuru)->first();
-                        if ($teacher) $user = $teacher->user;
+                        $inputCodes = $data['codes'] ?? preg_split('/[\s,\/]+/', $kodeGuru, -1, PREG_SPLIT_NO_EMPTY);
+                        foreach (Teacher::with('user')->get() as $t) {
+                            foreach ($inputCodes as $c) {
+                                if ($t->hasCode($c)) {
+                                    $user = $t->user;
+                                    break 2;
+                                }
+                            }
+                        }
                     }
 
+                    // Rows with is_update=true are valid updates (new/changed codes)
+                    // → execute update regardless of duplicateStrategy
+                    $shouldUpdate = ($isUpdate || $duplicateStrategy === 'update');
+
                     if ($user) {
-                        if ($duplicateStrategy === 'update') {
-                            $user->name = $data['nama'];
+                        if ($shouldUpdate) {
+                            $user->name  = $data['nama'];
                             $user->email = $email;
                             if (!empty($data['password'])) $user->password = bcrypt($data['password']);
                             $user->save();
@@ -601,7 +900,7 @@ class DataImportService
                             if ($teacher) {
                                 $teacher->update([
                                     'teacher_code' => $kodeGuru,
-                                    'subject_id' => $data['subject_id'],
+                                    'subject_id'   => $data['subject_id'],
                                 ]);
 
                                 if (!empty($data['subject_id'])) {
@@ -611,9 +910,9 @@ class DataImportService
                                 }
                             } else {
                                 Teacher::create([
-                                    'user_id' => $user->id,
+                                    'user_id'      => $user->id,
                                     'teacher_code' => $kodeGuru,
-                                    'subject_id' => $data['subject_id'],
+                                    'subject_id'   => $data['subject_id'],
                                 ]);
                             }
                             $report['updated']++;
@@ -686,7 +985,7 @@ class DataImportService
                         Schedule::create([
                             'class_id' => $classObj->id,
                             'teacher_id' => $slot['teacher_id'],
-                            'subject_id' => $slot['subject_id'] ?? $teachersMap[$slot['kode_guru']]->subject_id ?? $defaultSubject->id,
+                            'subject_id' => $slot['subject_id'] ?? $defaultSubject->id,
                             'day' => $day,
                             'start_time' => $slot['start_time'],
                             'end_time' => $slot['end_time'],
@@ -739,16 +1038,18 @@ class DataImportService
                 $subjectIdOne = $sampleSubjectIds->get(0, '');
                 $subjectIdTwo = $sampleSubjectIds->get(1, '');
                 $csv .= "nama,email,kode_guru,subject_id,password\n";
-                $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,AD,{$subjectIdOne},guru12345\n";
+                $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,\"AD, AD1\",{$subjectIdOne},guru12345\n";
                 $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN,{$subjectIdTwo},guru12345\n";
                 $csv .= "Bambang Wijaya S.Pd,bambang@classsync.sch.id,BW,,guru12345\n";
+                $csv .= "Andreas Silaban S.Pd,andreas@classsync.sch.id,AS,,guru12345\n";
                 break;
 
             case 'kelas':
                 $csv .= "nama_kelas,ruangan\n";
-                $csv .= "10.A,Gedung A R.101\n";
-                $csv .= "10.B,Gedung A R.102\n";
-                $csv .= "11.IPA1,Gedung B R.201\n";
+                $csv .= "10.A,Gedung Coklat R.101\n";
+                $csv .= "10.B,Gedung Coklat R.102\n";
+                $csv .= "11.A,Gedung Hijau R.201\n";
+                $csv .= "11.B,Gedung Hijau R.202\n";
                 break;
 
             case 'mata-pelajaran':
@@ -761,9 +1062,12 @@ class DataImportService
 
             case 'schedule':
                 $csv .= "kelas,jp_1,jp_2,jp_3,jp_4,jp_5,jp_6,jp_7,jp_8,jp_9,jp_10\n";
-                $csv .= "10.A,AD,AD,SN,SN,BW,BW,-,-,-,-\n";
-                $csv .= "10.B,SN,SN,BW,BW,AD,AD,-,-,-,-\n";
-                $csv .= "11.IPA1,BW,BW,AD,AD,SN,SN,-,-,-,-\n";
+                $csv .= "jam_mulai,07:00,07:40,08:20,09:00,09:40,10:15,10:55,11:35,12:45,13:25\n";
+                $csv .= "jam_selesai,07:40,08:20,09:00,09:40,10:15,10:55,11:35,12:15,13:25,14:05\n";
+                $csv .= "10.A,AD,AD,AS,AS,BW,BW,-,-,-,-\n";
+                $csv .= "10.B,SN,SN,BW,BW,AS,AS,-,-,-,-\n";
+                $csv .= "11.A,BW,BW,AD,AD,SN,SN,-,-,-,-\n";
+                $csv .= "11.B,AS,AS,SN,SN,AD,AD,-,-,-,-\n";
                 break;
         }
 

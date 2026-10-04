@@ -15,6 +15,41 @@ class Teacher extends Model
         'subject_id',
     ];
 
+    /**
+     * Get array of teacher codes (e.g. ['AD', 'AS'])
+     */
+    public function getCodesAttribute(): array
+    {
+        if (empty($this->teacher_code)) {
+            return [];
+        }
+
+        $codes = preg_split('/[\s,\/]+/', $this->teacher_code, -1, PREG_SPLIT_NO_EMPTY);
+        return array_values(array_unique(array_map('strtoupper', $codes)));
+    }
+
+    /**
+     * Check if teacher has a specific code
+     */
+    public function hasCode(string $code): bool
+    {
+        return in_array(strtoupper(trim($code)), $this->codes, true);
+    }
+
+    /**
+     * Normalize teacher codes string into comma-separated uppercase string (e.g. "AD, AS")
+     */
+    public static function normalizeCodes(?string $input): string
+    {
+        if (empty($input)) {
+            return '';
+        }
+
+        $parts = preg_split('/[\s,\/]+/', $input, -1, PREG_SPLIT_NO_EMPTY);
+        $unique = array_values(array_unique(array_map('strtoupper', $parts)));
+        return implode(', ', $unique);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

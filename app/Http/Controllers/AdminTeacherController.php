@@ -58,8 +58,29 @@ class AdminTeacherController extends Controller
             'teacher_code' => [
                 'required',
                 'string',
-                'max:50',
-                'unique:teachers,teacher_code',
+                'max:255',
+                function ($attribute, $value, $fail) {
+                    $codes = preg_split('/[\s,\/]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+                    if (empty($codes)) {
+                        $fail('Kode guru tidak boleh kosong.');
+                        return;
+                    }
+                    $upperCodes = array_map('strtoupper', $codes);
+                    if (count($upperCodes) !== count(array_unique($upperCodes))) {
+                        $fail('Terdapat duplikasi kode guru dalam input yang Anda masukkan.');
+                        return;
+                    }
+
+                    $existingTeachers = Teacher::with('user')->get();
+                    foreach ($existingTeachers as $t) {
+                        foreach ($upperCodes as $code) {
+                            if ($t->hasCode($code)) {
+                                $fail("Kode guru '{$code}' sudah digunakan oleh guru lain (" . ($t->user->name ?? 'Guru lain') . ").");
+                                return;
+                            }
+                        }
+                    }
+                },
             ],
 
             'password' => [
@@ -79,7 +100,7 @@ class AdminTeacherController extends Controller
 
         Teacher::create([
             'user_id' => $user->id,
-            'teacher_code' => $validated['teacher_code'],
+            'teacher_code' => Teacher::normalizeCodes($validated['teacher_code']),
         ]);
 
         return redirect()
@@ -126,9 +147,29 @@ class AdminTeacherController extends Controller
             'teacher_code' => [
                 'required',
                 'string',
-                'max:50',
-                Rule::unique('teachers', 'teacher_code')
-                    ->ignore($teacher->id),
+                'max:255',
+                function ($attribute, $value, $fail) use ($teacher) {
+                    $codes = preg_split('/[\s,\/]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+                    if (empty($codes)) {
+                        $fail('Kode guru tidak boleh kosong.');
+                        return;
+                    }
+                    $upperCodes = array_map('strtoupper', $codes);
+                    if (count($upperCodes) !== count(array_unique($upperCodes))) {
+                        $fail('Terdapat duplikasi kode guru dalam input yang Anda masukkan.');
+                        return;
+                    }
+
+                    $otherTeachers = Teacher::with('user')->where('id', '!=', $teacher->id)->get();
+                    foreach ($otherTeachers as $t) {
+                        foreach ($upperCodes as $code) {
+                            if ($t->hasCode($code)) {
+                                $fail("Kode guru '{$code}' sudah digunakan oleh guru lain (" . ($t->user->name ?? 'Guru lain') . ").");
+                                return;
+                            }
+                        }
+                    }
+                },
             ],
 
             'password' => [
@@ -151,7 +192,7 @@ class AdminTeacherController extends Controller
         }
 
         $teacher->update([
-            'teacher_code' => $validated['teacher_code'],
+            'teacher_code' => Teacher::normalizeCodes($validated['teacher_code']),
         ]);
 
         return redirect()

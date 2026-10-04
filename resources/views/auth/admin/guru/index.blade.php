@@ -79,6 +79,10 @@
                         </th>
 
                         <th class="text-left px-6 py-4 text-sm">
+                            Kode Guru
+                        </th>
+
+                        <th class="text-left px-6 py-4 text-sm">
                             Mata Pelajaran
                         </th>
 
@@ -108,6 +112,16 @@
 
                             <td class="px-6 py-4">
                                 {{ $teacher->email }}
+                            </td>
+
+                            <td class="px-6 py-4">
+                                @if($teacher->teacher)
+                                    @foreach($teacher->teacher->codes as $code)
+                                        <span class="inline-block px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded mr-1">{{ $code }}</span>
+                                    @endforeach
+                                @else
+                                    <span class="text-gray-400">-</span>
+                                @endif
                             </td>
 
                             <td class="px-6 py-4">

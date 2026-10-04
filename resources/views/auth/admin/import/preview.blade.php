@@ -63,6 +63,24 @@
         </div>
     </div>
 
+    {{-- SCHEDULE TIME SLOTS INFO --}}
+    @if($type === 'schedule' && !empty($batch['time_slots']))
+        <div class="bg-indigo-900 text-white rounded-2xl p-5 shadow-sm space-y-2.5">
+            <div class="flex items-center gap-2 font-bold text-sm text-indigo-100">
+                <span class="text-lg">⏰</span>
+                <span>Waktu Jam Pelajaran (JP) yang Terdeteksi dari File Excel (Hari: {{ $options['day'] ?? 'Senin' }})</span>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+                @foreach($batch['time_slots'] as $jpSlot)
+                    <div class="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl shadow-xs text-xs font-semibold text-white flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-[10px] font-extrabold">JP{{ $jpSlot['jp'] }}</span>
+                        <span class="font-mono text-emerald-300 text-xs">{{ $jpSlot['start'] }} - {{ $jpSlot['end'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- FORM KONFIRMASI --}}
     <form action="{{ route('admin.import.confirm') }}" method="POST" class="space-y-6">
         @csrf
@@ -138,7 +156,13 @@
                                     @elseif($type === 'guru')
                                         <div>
                                             <span class="font-bold text-slate-900 block">{{ $d['nama'] ?: '-' }}</span>
-                                            <span class="text-xs text-slate-500">Email: {{ $d['email'] }} | Kode Guru: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-blue-700 font-bold">{{ $d['kode_guru'] }}</code> | Subject ID: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-emerald-700 font-bold">{{ $d['subject_id'] ?? 'Umum' }}</code> ({{ $d['subject_name'] ?? 'Umum' }})</span>
+                                            <span class="text-xs text-slate-500">Email: {{ $d['email'] }}</span>
+                                            <span class="block mt-0.5">
+                                                @foreach(($d['codes'] ?? explode(', ', $d['kode_guru'])) as $code)
+                                                    <code class="inline-block px-1.5 py-0.5 bg-blue-100 rounded text-blue-700 font-bold text-[11px] mr-1">{{ $code }}</code>
+                                                @endforeach
+                                                <span class="text-xs text-slate-500">| Subject: <code class="px-1 py-0.5 bg-slate-100 rounded text-emerald-700 font-bold text-[11px]">{{ $d['subject_id'] ?? 'Umum' }}</code> ({{ $d['subject_name'] ?? 'Umum' }})</span>
+                                            </span>
                                         </div>
                                     @elseif($type === 'kelas')
                                         <div>
@@ -150,7 +174,7 @@
                                     @elseif($type === 'schedule')
                                         <div>
                                             <span class="font-bold text-slate-900 block">Kelas: {{ $d['kelas'] }}</span>
-                                            <span class="text-xs text-slate-500">Hari: {{ $d['day'] }} | Mode: {{ $d['mode'] === 'insidentil_30' ? '30m (Insidentil)' : '40m (Biasa)' }}</span>
+                                            <span class="text-xs text-slate-500 font-medium">Hari: {{ $d['day'] }}</span>
                                         </div>
                                     @endif
                                 </td>
@@ -160,9 +184,10 @@
                                         @if(!empty($d['slots']))
                                             <div class="flex flex-wrap gap-1.5 max-w-xl">
                                                 @foreach($d['slots'] as $slot)
-                                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700" title="{{ $slot['teacher_name'] }} ({{ $slot['start_time'] }}-{{ $slot['end_time'] }})">
-                                                        <span class="text-[10px] text-slate-400">JP{{ $slot['jp'] }}:</span>
+                                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-blue-400 transition" title="{{ $slot['teacher_name'] }} ({{ $slot['start_time'] }} - {{ $slot['end_time'] }})">
+                                                        <span class="text-[10px] font-bold text-slate-400">JP{{ $slot['jp'] }}:</span>
                                                         <span class="text-blue-700 font-bold">{{ $slot['kode_guru'] }}</span>
+                                                        <span class="text-[10px] text-slate-500 font-mono">({{ $slot['start_time'] }}-{{ $slot['end_time'] }})</span>
                                                     </span>
                                                 @endforeach
                                             </div>

@@ -73,17 +73,17 @@
             </div>
         </div>
 
-        {{-- OPSI KHUSUS SCHEDULE (Waktu & Hari) --}}
+        {{-- OPSI KHUSUS SCHEDULE (Hari) --}}
         <div id="schedule-options" class="bg-gradient-to-r from-indigo-900 to-slate-900 rounded-2xl p-6 text-white shadow-md {{ $selectedType === 'schedule' ? 'block' : 'hidden' }}">
             <div class="flex items-center gap-2 mb-4">
                 <span class="text-2xl">⚙️</span>
                 <div>
-                    <h4 class="font-bold text-base">Pengaturan Jam Pelajaran & Hari (Schedule Time)</h4>
-                    <p class="text-xs text-indigo-200">Tentukan hari dan durasi jam pelajaran untuk jadwal matrix ini.</p>
+                    <h4 class="font-bold text-base">Pengaturan Hari Jadwal (Schedule Day)</h4>
+                    <p class="text-xs text-indigo-200">Tentukan hari untuk jadwal pelajaran yang diimpor.</p>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
                 {{-- PILIHAN HARI --}}
                 <div>
                     <label class="block text-xs font-semibold text-indigo-200 mb-1.5">PILIH HARI JADWAL</label>
@@ -94,19 +94,16 @@
                     </select>
                 </div>
 
-                {{-- MODE JP --}}
-                <div>
-                    <label class="block text-xs font-semibold text-indigo-200 mb-1.5">MODE WAKTU JP (JAM PELAJARAN)</label>
-                    <select name="mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        <option value="biasa_40">Pelajaran Biasa (40 Menit / JP)</option>
-                        <option value="insidentil_30">Insidentil (30 Menit / JP)</option>
-                    </select>
-                </div>
-
-                {{-- JAM MULAI --}}
-                <div>
-                    <label class="block text-xs font-semibold text-indigo-200 mb-1.5">JAM MULAI JP 1</label>
-                    <input type="time" name="start_time" value="07:00" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                {{-- INFO WAKTU EXCEL --}}
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-xl p-3.5 text-xs text-slate-300">
+                    <p class="font-semibold text-white flex items-center gap-1.5 mb-1">
+                        <span>⏱️</span> Format Waktu dalam Excel:
+                    </p>
+                    <p class="text-[11px] leading-relaxed text-indigo-200">
+                        Waktu mulai dan selesai tiap JP kini ditentukan langsung di file Excel:
+                        <span class="block mt-1 font-mono text-emerald-300 text-[10px]">• Baris 2: <strong class="text-white">jam_mulai</strong> (07:00, 07:40, dst)</span>
+                        <span class="block font-mono text-emerald-300 text-[10px]">• Baris 3: <strong class="text-white">jam_selesai</strong> (07:40, 08:20, dst)</span>
+                    </p>
                 </div>
             </div>
         </div>
