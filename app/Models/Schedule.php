@@ -16,6 +16,11 @@ class Schedule extends Model
         'day',
         'start_time',
         'end_time',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
 
     public function teacher()

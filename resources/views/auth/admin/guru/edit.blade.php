@@ -45,8 +45,14 @@
 
         @php
             $teacherUser = isset($teacher->user) ? $teacher->user : $teacher;
-            $teacherCode = $teacherRecord->teacher_code ?? $teacher->teacher_code ?? $teacher->teacher?->teacher_code ?? '';
             $teacherTargetId = $teacher->id;
+            $existingPairs = $codeSubjects->map(fn ($pair) => ['code' => $pair->code, 'subject_id' => $pair->subject_id])->all();
+            if (empty($existingPairs) && $teacherRecord?->teacher_code) {
+                $existingPairs = collect(preg_split('/[\s,\/]+/', $teacherRecord->teacher_code, -1, PREG_SPLIT_NO_EMPTY))
+                    ->map(fn ($code) => ['code' => $code, 'subject_id' => $teacherRecord->subject_id])
+                    ->all();
+            }
+            $formPairs = old('code_subjects', $existingPairs ?: [['code' => '', 'subject_id' => '']]);
         @endphp
 
         <form
@@ -78,28 +84,26 @@
             </div>
 
 
-            {{-- TEACHER CODE --}}
             <div class="mb-5">
-
-                <label class="block text-sm font-medium text-gray-700 mb-2">
-                    Kode Guru
-                </label>
-
-                <input
-                    type="text"
-                    name="teacher_code"
-                    value="{{ old('teacher_code', $teacherCode) }}"
-                    required
-                    class="w-full rounded-lg border-gray-300
-                           focus:border-blue-500
-                           focus:ring-blue-500"
-                    placeholder="Contoh: AD, AS atau G01, G02"
-                >
-
-                <p class="text-xs text-gray-500 mt-1">
-                    Guru dapat memiliki lebih dari 1 kode guru. Pisahkan dengan tanda koma (contoh: <strong>AD, AS</strong>).
-                </p>
-
+                <div class="flex items-center justify-between mb-2">
+                    <label class="block text-sm font-medium text-gray-700">Kode Guru dan Mata Pelajaran</label>
+                    <button type="button" id="add-code-subject" class="text-sm font-semibold text-blue-600">+ Tambah pasangan</button>
+                </div>
+                <p class="text-xs text-gray-500 mb-3">Setiap kode dipasangkan dengan tepat satu mata pelajaran. Satu mata pelajaran dapat dimiliki guru lain.</p>
+                <div id="code-subject-list" class="space-y-3">
+                    @foreach($formPairs as $index => $pair)
+                        <div class="code-subject-row grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+                            <input type="text" name="code_subjects[{{ $index }}][code]" value="{{ $pair['code'] ?? '' }}" required maxlength="50" placeholder="Kode, mis. AD" class="w-full rounded-lg border-gray-300">
+                            <select name="code_subjects[{{ $index }}][subject_id]" required class="w-full rounded-lg border-gray-300">
+                                <option value="">Pilih mata pelajaran</option>
+                                @foreach($subjects as $subject)
+                                    <option value="{{ $subject->id }}" @selected((string) ($pair['subject_id'] ?? '') === (string) $subject->id)>{{ $subject->name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="button" class="remove-code-subject px-3 py-2 text-red-600" aria-label="Hapus pasangan">Hapus</button>
+                        </div>
+                    @endforeach
+                </div>
             </div>
 
 
@@ -122,33 +126,6 @@
 
             </div>
 
-
-            {{-- MATA PELAJARAN --}}
-            <div class="mb-5">
-
-                <label for="subject_id" class="block text-sm font-medium text-gray-700 mb-2">
-                    Mata Pelajaran
-                </label>
-
-                <select
-                    id="subject_id"
-                    name="subject_id"
-                    class="w-full rounded-lg border-gray-300
-                           focus:border-blue-500
-                           focus:ring-blue-500"
-                >
-                    <option value="">Pilih mata pelajaran</option>
-                    @foreach($subjects as $subject)
-                        <option
-                            value="{{ $subject->id }}"
-                            {{ (string) old('subject_id', $teacherRecord->subject_id ?? '') === (string) $subject->id ? 'selected' : '' }}
-                        >
-                            {{ $subject->name }} (ID: {{ $subject->id }})
-                        </option>
-                    @endforeach
-                </select>
-
-            </div>
 
 
             {{-- PASSWORD --}}
@@ -237,3 +214,24 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    const pairList = document.getElementById('code-subject-list');
+    let pairIndex = {{ count($formPairs) }};
+    document.getElementById('add-code-subject').addEventListener('click', () => {
+        const row = pairList.querySelector('.code-subject-row').cloneNode(true);
+        row.querySelectorAll('input, select').forEach(field => {
+            field.name = field.name.replace(/\[\d+\]/, `[${pairIndex}]`);
+            field.value = '';
+        });
+        pairIndex++;
+        pairList.appendChild(row);
+    });
+    pairList.addEventListener('click', event => {
+        if (event.target.matches('.remove-code-subject') && pairList.querySelectorAll('.code-subject-row').length > 1) {
+            event.target.closest('.code-subject-row').remove();
+        }
+    });
+</script>
+@endpush

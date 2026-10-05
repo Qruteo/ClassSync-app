@@ -43,6 +43,7 @@ class TeacherDashboardController extends Controller
             'subject'
         ])
         ->where('teacher_id', $teacher->id)
+        ->where('is_active', true)
         ->where(function ($query) use ($todayIndo) {
             $query->where('day', $todayIndo)
                   ->orWhere('day', now()->format('l'));
@@ -56,6 +57,7 @@ class TeacherDashboardController extends Controller
             'subject'
         ])
         ->where('teacher_id', $teacher->id)
+        ->where('is_active', true)
         ->orderBy('start_time')
         ->get();
 
@@ -94,7 +96,7 @@ class TeacherDashboardController extends Controller
             : 0;
 
         $totalStudentsCount = \App\Models\User::whereHas('classes.schedules', function ($q) use ($teacher) {
-            $q->where('teacher_id', $teacher->id);
+            $q->where('teacher_id', $teacher->id)->where('is_active', true);
         })->count();
 
         $upcomingClassesCount = $todaysSchedules->count();
@@ -256,6 +258,7 @@ class TeacherDashboardController extends Controller
         $todayIndo = $dayMap[now()->format('l')] ?? now()->format('l');
 
         $totalSchedulesToday = \App\Models\Schedule::where('teacher_id', $teacher->id)
+            ->where('is_active', true)
             ->where(function ($q) use ($todayIndo) {
                 $q->where('day', $todayIndo)->orWhere('day', now()->format('l'));
             })
@@ -264,6 +267,7 @@ class TeacherDashboardController extends Controller
         // Jika hari ini ada jadwal tapi belum dibuka sama sekali setelah jam selesai, kita hitung sebagai terlewat
         $missedTodayCount = 0;
         $todaysSchedules = \App\Models\Schedule::where('teacher_id', $teacher->id)
+            ->where('is_active', true)
             ->where(function ($q) use ($todayIndo) {
                 $q->where('day', $todayIndo)->orWhere('day', now()->format('l'));
             })
@@ -307,6 +311,7 @@ class TeacherDashboardController extends Controller
 
         $schedules = Schedule::with(['classRoom', 'subject'])
             ->where('teacher_id', $teacher?->id)
+            ->where('is_active', true)
             ->orderBy('start_time')
             ->get();
 

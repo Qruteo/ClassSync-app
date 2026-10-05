@@ -20,11 +20,16 @@ class Teacher extends Model
      */
     public function getCodesAttribute(): array
     {
-        if (empty($this->teacher_code)) {
-            return [];
+        if ($this->relationLoaded('codeSubjects')) {
+            $codes = $this->codeSubjects->pluck('code')->all();
+        } else {
+            $codes = $this->codeSubjects()->pluck('code')->all();
         }
 
-        $codes = preg_split('/[\s,\/]+/', $this->teacher_code, -1, PREG_SPLIT_NO_EMPTY);
+        if (empty($codes) && !empty($this->teacher_code)) {
+            $codes = preg_split('/[\s,\/]+/', $this->teacher_code, -1, PREG_SPLIT_NO_EMPTY);
+        }
+
         return array_values(array_unique(array_map('strtoupper', $codes)));
     }
 
@@ -63,6 +68,42 @@ class Teacher extends Model
     public function subject()
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    public function codeSubjects()
+    {
+        return $this->hasMany(TeacherCodeSubject::class);
+    }
+
+    public function subjectIdForCode(string $code): ?int
+    {
+        $normalizedCode = strtoupper(trim($code));
+        $codeSubject = $this->relationLoaded('codeSubjects')
+            ? $this->codeSubjects->firstWhere('code', $normalizedCode)
+            : $this->codeSubjects()->where('code', $normalizedCode)->first();
+
+        if ($codeSubject) {
+            return $codeSubject->subject_id;
+        }
+
+        return $this->hasCode($code) ? $this->subject_id : null;
+    }
+
+    public function syncCodeSubjects(array $pairs): void
+    {
+        $normalizedPairs = collect($pairs)
+            ->map(fn (array $pair) => [
+                'code' => strtoupper(trim($pair['code'])),
+                'subject_id' => $pair['subject_id'] !== '' ? $pair['subject_id'] : null,
+            ])
+            ->values();
+
+        $this->codeSubjects()->delete();
+        $this->codeSubjects()->createMany($normalizedPairs->all());
+        $this->update([
+            'teacher_code' => implode(', ', $normalizedPairs->pluck('code')->all()),
+            'subject_id' => $normalizedPairs->first()['subject_id'] ?? null,
+        ]);
     }
 
     public function classSessions()

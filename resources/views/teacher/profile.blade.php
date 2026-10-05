@@ -7,7 +7,7 @@
 @php
     $teacher = Auth::user()->teacher;
     $totalSessions = $teacher ? \App\Models\ClassSession::where('teacher_id', $teacher->id)->count() : 0;
-    $totalSchedules = $teacher ? \App\Models\Schedule::where('teacher_id', $teacher->id)->count() : 0;
+    $totalSchedules = $teacher ? \App\Models\Schedule::where('teacher_id', $teacher->id)->where('is_active', true)->count() : 0;
 @endphp
 
 <div class="max-w-5xl mx-auto">

@@ -68,9 +68,10 @@
                            required
                            class="w-full border border-gray-300 rounded-lg px-4 py-2.5">
                     <input type="hidden" name="teacher_id" id="teacher-id" value="{{ old('teacher_id') }}">
+                    <input type="hidden" name="subject_id" id="subject-id" value="{{ old('subject_id') }}">
                     <datalist id="teacher-options">
-                        @foreach($teachers as $teacher)
-                            <option value="{{ $teacher->user->name ?? 'Guru #' . $teacher->id }} — {{ $teacher->subject?->name ?? 'Umum' }} [ID: {{ $teacher->id }}]" data-id="{{ $teacher->id }}" data-subject="{{ $teacher->subject?->name ?? 'Umum' }}"></option>
+                        @foreach($teacherOptions as $option)
+                            <option value="{{ $option['teacher_name'] }} — {{ $option['code'] }} — {{ $option['subject_name'] }}" data-id="{{ $option['teacher_id'] }}" data-subject-id="{{ $option['subject_id'] }}" data-subject="{{ $option['subject_name'] }}"></option>
                         @endforeach
                     </datalist>
 
@@ -220,6 +221,7 @@
     const teacherSearch = document.getElementById('teacher-search');
     const classSearch = document.getElementById('class-search');
     const teacherId = document.getElementById('teacher-id');
+    const subjectId = document.getElementById('subject-id');
     const classId = document.getElementById('class-id');
     const subjectLabel = document.getElementById('teacher-subject');
 
@@ -233,6 +235,7 @@
 
     function updateTeacherSubject() {
         const selected = syncSearchValue(teacherSearch, 'teacher-options', teacherId);
+        subjectId.value = selected?.dataset.subjectId ?? '';
         subjectLabel.textContent = selected?.dataset.subject
             ? `Otomatis: ${selected.dataset.subject}`
             : 'Otomatis mengikuti guru yang dipilih (Umum jika belum diatur).';
@@ -247,7 +250,9 @@
         if (option) input.value = option.value;
     }
 
-    restoreSearchValue(teacherSearch, 'teacher-options', teacherId);
+    const selectedTeacherOption = [...document.getElementById('teacher-options').options]
+        .find(item => item.dataset.id === teacherId.value && item.dataset.subjectId === subjectId.value);
+    if (selectedTeacherOption) teacherSearch.value = selectedTeacherOption.value;
     restoreSearchValue(classSearch, 'class-options', classId);
     updateTeacherSubject();
 </script>

@@ -116,8 +116,11 @@
 
                             <td class="px-6 py-4">
                                 @if($teacher->teacher)
-                                    @foreach($teacher->teacher->codes as $code)
-                                        <span class="inline-block px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded mr-1">{{ $code }}</span>
+                                    @foreach($teacher->teacher->codeSubjects as $pair)
+                                        <div class="mb-1">
+                                            <span class="inline-block px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded mr-1">{{ $pair->code }}</span>
+                                            <span class="text-xs text-gray-600">{{ $pair->subject?->name ?? 'Mapel belum dipilih' }}</span>
+                                        </div>
                                     @endforeach
                                 @else
                                     <span class="text-gray-400">-</span>
@@ -125,12 +128,7 @@
                             </td>
 
                             <td class="px-6 py-4">
-                                @if($teacher->teacher?->subject)
-                                    <div class="font-medium">{{ $teacher->teacher->subject->name }}</div>
-                                    <div class="text-xs text-gray-500">ID: {{ $teacher->teacher->subject->id }}</div>
-                                @else
-                                    <span class="text-gray-400">Belum dipilih</span>
-                                @endif
+                                {{ $teacher->teacher?->codeSubjects->pluck('subject.name')->filter()->unique()->implode(', ') ?: 'Belum dipilih' }}
                             </td>
 
                             <td class="px-6 py-4 align-middle">

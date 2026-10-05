@@ -80,10 +80,12 @@ class TeacherScanController extends Controller
         ])
         ->where('teacher_id', $teacher->id)
         ->where('class_id', $classRoom->id)
+        ->where('is_active', true)
         ->where(function ($query) use ($todayIndo) {
             $query->where('day', $todayIndo)
                   ->orWhere('day', now()->format('l'));
         })
+        ->orderBy('start_time')
         ->get();
 
         if ($schedules->isEmpty()) {
@@ -105,21 +107,44 @@ class TeacherScanController extends Controller
 
         $schedule = null;
         $endTime = null;
+        $scheduleBlocks = [];
 
         foreach ($schedules as $item) {
-            $itemStartTime = Carbon::parse($today . ' ' . $item->start_time)->subMinutes($toleranceMinutes);
+            $itemStartTime = Carbon::parse($today . ' ' . $item->start_time);
             $itemEndTime = Carbon::parse($today . ' ' . $item->end_time);
+            $lastBlockIndex = array_key_last($scheduleBlocks);
 
-            if ($now->gte($itemStartTime) && $now->lt($itemEndTime)) {
-                $schedule = $item;
-                $endTime = $itemEndTime;
+            if (
+                $lastBlockIndex !== null
+                && (int) $scheduleBlocks[$lastBlockIndex]['schedule']->subject_id === (int) $item->subject_id
+                && $itemStartTime->lte($scheduleBlocks[$lastBlockIndex]['end_time'])
+            ) {
+                if ($itemEndTime->gt($scheduleBlocks[$lastBlockIndex]['end_time'])) {
+                    $scheduleBlocks[$lastBlockIndex]['end_time'] = $itemEndTime;
+                }
+                continue;
+            }
+
+            $scheduleBlocks[] = [
+                'schedule' => $item,
+                'start_time' => $itemStartTime,
+                'end_time' => $itemEndTime,
+            ];
+        }
+
+        foreach ($scheduleBlocks as $block) {
+            $blockStartTime = $block['start_time']->copy()->subMinutes($toleranceMinutes);
+
+            if ($now->gte($blockStartTime) && $now->lt($block['end_time'])) {
+                $schedule = $block['schedule'];
+                $endTime = $block['end_time'];
                 break;
             }
         }
 
         if (!$schedule) {
-            $firstUpcoming = $schedules
-                ->map(fn($item) => Carbon::parse($today . ' ' . $item->start_time))
+            $firstUpcoming = collect($scheduleBlocks)
+                ->map(fn($block) => $block['start_time'])
                 ->filter(fn($time) => $now->lt($time))
                 ->sort()
                 ->first();

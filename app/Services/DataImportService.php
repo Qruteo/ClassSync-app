@@ -289,7 +289,7 @@ class DataImportService
 
         // Pre-fetch reference data for validation
         $teachersMap = [];
-        foreach (Teacher::with(['user', 'subject'])->get() as $t) {
+        foreach (Teacher::with(['user', 'subject', 'codeSubjects'])->get() as $t) {
             foreach ($t->codes as $code) {
                 $teachersMap[$code] = $t;
             }
@@ -480,7 +480,7 @@ class DataImportService
                 $nama = trim($row['nama'] ?? '');
                 $email = strtolower(trim($row['email'] ?? ''));
                 $kodeGuruRaw = trim($row['kode_guru'] ?? '');
-                $subjectId = trim($row['subject_id'] ?? '');
+                $subjectIdRaw = trim($row['subject_id'] ?? '');
                 $password = trim($row['password'] ?? '');
 
                 if (empty($nama)) $errors[] = "Nama tidak boleh kosong.";
@@ -501,10 +501,41 @@ class DataImportService
                     }
                 }
 
-                if ($subjectId !== '') {
-                    if (!ctype_digit($subjectId) || !isset($subjectIds[(int) $subjectId])) {
+                $inputSubjectIds = $subjectIdRaw === ''
+                    ? []
+                    : array_map('intval', preg_split('/[\s,\/]+/', $subjectIdRaw, -1, PREG_SPLIT_NO_EMPTY));
+                foreach ($inputSubjectIds as $subjectId) {
+                    if (!isset($subjectIds[$subjectId])) {
                         $errors[] = "Subject ID '$subjectId' tidak ditemukan pada tabel mata pelajaran.";
                     }
+                }
+                if (count($inputSubjectIds) > 1 && count($inputSubjectIds) !== count($inputCodes)) {
+                    $errors[] = 'Jumlah Subject ID harus sama dengan jumlah kode guru, atau isi satu Subject ID untuk semua kode.';
+                }
+                if (count($inputSubjectIds) === 1 && count($inputCodes) > 1) {
+                    $inputSubjectIds = array_fill(0, count($inputCodes), $inputSubjectIds[0]);
+                }
+                if (count($inputSubjectIds) === count($inputCodes)) {
+                    $codeSubjects = array_map(
+                        fn (string $code, int $index) => [
+                            'code' => $code,
+                            'subject_id' => $inputSubjectIds[$index],
+                        ],
+                        $inputCodes,
+                        array_keys($inputCodes)
+                    );
+                } else {
+                    $codeSubjects = [];
+                }
+                $codeSubjects = array_map(function (array $pair) use ($subjectIds): array {
+                    $pair['subject_name'] = $subjectIds[$pair['subject_id']] ?? '-';
+                    return $pair;
+                }, $codeSubjects);
+                if (empty($inputSubjectIds)) {
+                    $errors[] = 'Subject ID wajib diisi untuk setiap kode guru.';
+                }
+                if (count(array_unique($inputSubjectIds)) !== count($inputSubjectIds)) {
+                    $errors[] = 'Setiap mata pelajaran hanya boleh dipasangkan dengan satu kode pada data guru ini.';
                 }
 
                 // ── Duplicate / conflict checks ─────────────────────────────
@@ -557,23 +588,22 @@ class DataImportService
                 }
 
                 // Step 4: same email matches existing teacher → only flag as duplicate
-                //         when BOTH codes AND subject_id are IDENTICAL (no change at all)
+                //         when all code-to-subject mappings are unchanged.
                 $isUpdate = false;
                 if (!$isDuplicate && $existingTeacherRecord) {
-                    $existingCodes     = $existingTeacherRecord->codes;
-                    $existingSubjectId = $existingTeacherRecord->subject_id;
-                    $inputSubjectId    = $subjectId !== '' ? (int) $subjectId : null;
+                    $existingCodeSubjects = $existingTeacherRecord->codeSubjects
+                        ->mapWithKeys(fn ($pair) => [$pair->code => (int) $pair->subject_id])
+                        ->all();
+                    $inputCodeSubjects = collect($codeSubjects)
+                        ->mapWithKeys(fn (array $pair) => [$pair['code'] => (int) $pair['subject_id']])
+                        ->all();
+                    ksort($existingCodeSubjects);
+                    ksort($inputCodeSubjects);
 
-                    $hasNewCodes    = !empty(array_diff($inputCodes, $existingCodes));
-                    $hasDroppedCode = !empty(array_diff($existingCodes, $inputCodes));
-                    $subjectChanged = ($inputSubjectId !== $existingSubjectId);
-
-                    if (!$hasNewCodes && !$hasDroppedCode && !$subjectChanged) {
-                        // Kode DAN subject identik → tidak ada perubahan berarti
+                    if ($inputCodeSubjects === $existingCodeSubjects) {
                         $isDuplicate = true;
-                        $dupReason   = "Email '$email' dengan kode (" . implode(', ', $existingCodes) . ") dan subject yang sama sudah ada di database (tidak ada perubahan).";
+                        $dupReason = "Email '$email' dengan pasangan kode dan mata pelajaran yang sama sudah ada di database.";
                     } else {
-                        // Ada kode baru/berubah ATAU subject berubah → valid sebagai update
                         $isUpdate = true;
                         $isDuplicate = true;
                         $dupReason = "Data guru '$email' sudah ada dan akan diperbarui hanya jika strategi Update dipilih.";
@@ -595,9 +625,13 @@ class DataImportService
                     'email'        => $email,
                     'kode_guru'    => $formattedKodeGuru,
                     'codes'        => $inputCodes,
+                    'code_subjects' => $codeSubjects,
                     'is_update'    => $isUpdate,   // true → same teacher, new/changed codes
-                    'subject_id'   => $subjectId !== '' ? (int) $subjectId : null,
-                    'subject_name' => $subjectId !== '' ? ($subjectIds[(int) $subjectId] ?? '-') : 'Umum',
+                    'subject_id'   => $inputSubjectIds[0] ?? null,
+                    'subject_name' => implode(', ', array_unique(array_map(
+                        fn (int $id) => $subjectIds[$id] ?? '-',
+                        $inputSubjectIds
+                    ))),
                     'password'     => $password,
                 ];
 
@@ -668,15 +702,37 @@ class DataImportService
                         } else {
                             $teacher = $teachersMap[$code];
                             $timeInfo = $extractedTimeSlots[$jp];
-                            $slots[] = [
+                            $subjectId = $teacher->subjectIdForCode($code);
+
+                            if (!$subjectId) {
+                                $errors[] = "JP $jp: Kode guru '$code' belum dipasangkan dengan mata pelajaran.";
+                                continue;
+                            }
+
+                            $slot = [
                                 'jp' => $jp,
+                                'jp_end' => $jp,
                                 'kode_guru' => $code,
                                 'teacher_id' => $teacher->id,
                                 'teacher_name' => $teacher->user->name ?? $code,
-                                'subject_id' => $teacher->subject_id,
+                                'subject_id' => $subjectId,
+                                'subject_name' => $subjectIds[$subjectId] ?? '-',
                                 'start_time' => $timeInfo['start'],
                                 'end_time' => $timeInfo['end'],
                             ];
+
+                            $previousSlotIndex = array_key_last($slots);
+                            if (
+                                $previousSlotIndex !== null
+                                && $slots[$previousSlotIndex]['teacher_id'] === $slot['teacher_id']
+                                && $slots[$previousSlotIndex]['subject_id'] === $slot['subject_id']
+                                && $slots[$previousSlotIndex]['end_time'] === $slot['start_time']
+                            ) {
+                                $slots[$previousSlotIndex]['end_time'] = $slot['end_time'];
+                                $slots[$previousSlotIndex]['jp_end'] = $slot['jp'];
+                            } else {
+                                $slots[] = $slot;
+                            }
                         }
                     }
                 }
@@ -696,7 +752,10 @@ class DataImportService
 
                 // Check DB duplicate schedule for class & day
                 if (!$isDuplicate && $classObj) {
-                    $hasDbSched = Schedule::where('class_id', $classObj->id)->where('day', $day)->exists();
+                    $hasDbSched = Schedule::where('class_id', $classObj->id)
+                        ->where('day', $day)
+                        ->where('is_active', true)
+                        ->exists();
                     if ($hasDbSched) {
                         $isDuplicate = true;
                         $dupReason = "Jadwal untuk kelas '{$classObj->name}' pada hari $day sudah ada di database.";
@@ -898,22 +957,13 @@ class DataImportService
 
                             $teacher = $user->teacher;
                             if ($teacher) {
-                                $teacher->update([
-                                    'teacher_code' => $kodeGuru,
-                                    'subject_id'   => $data['subject_id'],
-                                ]);
-
-                                if (!empty($data['subject_id'])) {
-                                    $teacher->schedules()->update([
-                                        'subject_id' => $data['subject_id'],
-                                    ]);
-                                }
+                                $teacher->syncCodeSubjects($data['code_subjects']);
                             } else {
-                                Teacher::create([
+                                $teacher = Teacher::create([
                                     'user_id'      => $user->id,
-                                    'teacher_code' => $kodeGuru,
-                                    'subject_id'   => $data['subject_id'],
+                                    'teacher_code' => '',
                                 ]);
+                                $teacher->syncCodeSubjects($data['code_subjects']);
                             }
                             $report['updated']++;
                         } else {
@@ -927,11 +977,11 @@ class DataImportService
                             'role' => 'guru',
                         ]);
 
-                        Teacher::create([
+                        $teacher = Teacher::create([
                             'user_id' => $user->id,
-                            'teacher_code' => $kodeGuru,
-                            'subject_id' => $data['subject_id'],
+                            'teacher_code' => '',
                         ]);
+                        $teacher->syncCodeSubjects($data['code_subjects']);
                         $report['inserted']++;
                     }
 
@@ -974,10 +1024,17 @@ class DataImportService
                         ['qr_token' => (string) Str::uuid()]
                     );
 
-                    $hasExisting = Schedule::where('class_id', $classObj->id)->where('day', $day)->exists();
+                    $existingSchedules = Schedule::where('class_id', $classObj->id)
+                        ->where('day', $day)
+                        ->where('is_active', true);
+                    $hasExisting = (clone $existingSchedules)->exists();
 
                     if ($duplicateStrategy === 'update') {
-                        Schedule::where('class_id', $classObj->id)->where('day', $day)->delete();
+                        $existingSchedules->update(['is_active' => false]);
+                        Schedule::where('class_id', $classObj->id)
+                            ->where('day', $day)
+                            ->whereDoesntHave('classSessions')
+                            ->delete();
                     }
 
                     $addedCount = 0;
@@ -989,6 +1046,7 @@ class DataImportService
                             'day' => $day,
                             'start_time' => $slot['start_time'],
                             'end_time' => $slot['end_time'],
+                            'is_active' => true,
                         ]);
                         $addedCount++;
                     }
@@ -1037,9 +1095,11 @@ class DataImportService
                 $sampleSubjectIds = Subject::orderBy('id')->limit(2)->pluck('id')->values();
                 $subjectIdOne = $sampleSubjectIds->get(0, '');
                 $subjectIdTwo = $sampleSubjectIds->get(1, '');
+                $sampleCodes = $subjectIdTwo !== '' ? '"AD, AD1"' : 'AD';
+                $sampleMappedSubjects = $subjectIdTwo !== '' ? "\"{$subjectIdOne}, {$subjectIdTwo}\"" : (string) $subjectIdOne;
                 $csv .= "nama,email,kode_guru,subject_id,password\n";
-                $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,\"AD, AD1\",{$subjectIdOne},guru12345\n";
-                $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN,{$subjectIdTwo},guru12345\n";
+                $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,{$sampleCodes},{$sampleMappedSubjects},guru12345\n";
+                $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN," . ($subjectIdTwo !== '' ? $subjectIdTwo : $subjectIdOne) . ",guru12345\n";
                 $csv .= "Bambang Wijaya S.Pd,bambang@classsync.sch.id,BW,,guru12345\n";
                 $csv .= "Andreas Silaban S.Pd,andreas@classsync.sch.id,AS,,guru12345\n";
                 break;

@@ -113,6 +113,11 @@
         @else
             <input type="hidden" name="duplicate_strategy" value="skip">
         @endif
+        @if($type === 'schedule')
+            <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Saat jadwal diperbarui, sesi dan presensi lama tetap tersimpan. Jadwal lama yang memiliki sesi akan diarsipkan dan tidak dipakai untuk scan berikutnya.
+            </p>
+        @endif
 
         {{-- DETAIL DATA TABLE --}}
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -158,10 +163,10 @@
                                             <span class="font-bold text-slate-900 block">{{ $d['nama'] ?: '-' }}</span>
                                             <span class="text-xs text-slate-500">Email: {{ $d['email'] }}</span>
                                             <span class="block mt-0.5">
-                                                @foreach(($d['codes'] ?? explode(', ', $d['kode_guru'])) as $code)
-                                                    <code class="inline-block px-1.5 py-0.5 bg-blue-100 rounded text-blue-700 font-bold text-[11px] mr-1">{{ $code }}</code>
+                                                @foreach(($d['code_subjects'] ?? []) as $pair)
+                                                    <code class="inline-block px-1.5 py-0.5 bg-blue-100 rounded text-blue-700 font-bold text-[11px] mr-1">{{ $pair['code'] }}</code>
+                                                    <span class="text-xs text-slate-500 mr-2">→ {{ $pair['subject_name'] ?? ($d['subject_name'] ?? '-') }}</span>
                                                 @endforeach
-                                                <span class="text-xs text-slate-500">| Subject: <code class="px-1 py-0.5 bg-slate-100 rounded text-emerald-700 font-bold text-[11px]">{{ $d['subject_id'] ?? 'Umum' }}</code> ({{ $d['subject_name'] ?? 'Umum' }})</span>
                                             </span>
                                         </div>
                                     @elseif($type === 'kelas')
@@ -185,8 +190,9 @@
                                             <div class="flex flex-wrap gap-1.5 max-w-xl">
                                                 @foreach($d['slots'] as $slot)
                                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-blue-400 transition" title="{{ $slot['teacher_name'] }} ({{ $slot['start_time'] }} - {{ $slot['end_time'] }})">
-                                                        <span class="text-[10px] font-bold text-slate-400">JP{{ $slot['jp'] }}:</span>
+                                                        <span class="text-[10px] font-bold text-slate-400">JP{{ $slot['jp'] }}{{ ($slot['jp_end'] ?? $slot['jp']) > $slot['jp'] ? '-'.($slot['jp_end'] ?? $slot['jp']) : '' }}:</span>
                                                         <span class="text-blue-700 font-bold">{{ $slot['kode_guru'] }}</span>
+                                                        <span class="text-slate-600">{{ $slot['subject_name'] }}</span>
                                                         <span class="text-[10px] text-slate-500 font-mono">({{ $slot['start_time'] }}-{{ $slot['end_time'] }})</span>
                                                     </span>
                                                 @endforeach

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 use App\Models\Attendance;
 use App\Models\User;
@@ -12,6 +14,7 @@ use App\Models\ClassRoom;
 use App\Models\Schedule;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\TeacherCodeSubject;
 use App\Models\ClassSession;
 use Carbon\Carbon;
 
@@ -262,17 +265,14 @@ public function siswaBulkDestroy(Request $request)
         $this->checkAdmin();
 
         $teachers = User::whereRaw("LOWER(role) = 'guru'")
-            ->with('teacher.subject')
+            ->with('teacher.codeSubjects.subject')
             ->latest()
             ->get();
 
         // Dibutuhkan oleh halaman Data Guru
-        $classes = ClassRoom::orderBy('name')->get();
-        $subjects = Subject::orderBy('name')->get();
-
         return view(
             'auth.admin.guru.index',
-            compact('teachers', 'classes', 'subjects')
+            compact('teachers')
         );
     }
 
@@ -280,90 +280,48 @@ public function siswaBulkDestroy(Request $request)
     {
         $this->checkAdmin();
 
-        $classes = ClassRoom::orderBy('name')->get();
+        $subjects = Subject::orderBy('name')->get();
 
         return view(
             'auth.admin.guru.create',
-            compact('classes')
+            compact('subjects')
         );
     }
 
-   public function guruStore(Request $request)
-{
-    $this->checkAdmin();
+    public function guruStore(Request $request)
+    {
+        $this->checkAdmin();
 
-    $validated = $request->validate([
-        'name' => [
-            'required',
-            'string',
-            'max:255',
-        ],
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+        $pairs = $this->validateTeacherCodeSubjects($request);
 
-        'email' => [
-            'required',
-            'email',
-            'max:255',
-            'unique:users,email',
-        ],
+        DB::transaction(function () use ($validated, $pairs): void {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => bcrypt($validated['password']),
+                'role' => 'guru',
+            ]);
 
-        'password' => [
-            'required',
-            'string',
-            'min:6',
-        ],
+            $teacher = Teacher::create([
+                'user_id' => $user->id,
+                'teacher_code' => '',
+            ]);
+            $teacher->syncCodeSubjects($pairs);
+        });
 
-        'teacher_code' => [
-            'required',
-            'string',
-            'max:255',
-            function ($attribute, $value, $fail) {
-                $codes = preg_split('/[\s,\/]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
-                if (empty($codes)) {
-                    $fail('Kode guru tidak boleh kosong.');
-                    return;
-                }
-                $upperCodes = array_map('strtoupper', $codes);
-                if (count($upperCodes) !== count(array_unique($upperCodes))) {
-                    $fail('Terdapat duplikasi kode guru dalam input yang Anda masukkan.');
-                    return;
-                }
-
-                $existingTeachers = Teacher::with('user')->get();
-                foreach ($existingTeachers as $t) {
-                    foreach ($upperCodes as $code) {
-                        if ($t->hasCode($code)) {
-                            $fail("Kode guru '{$code}' sudah digunakan oleh guru lain (" . ($t->user->name ?? 'Guru lain') . ").");
-                            return;
-                        }
-                    }
-                }
-            },
-        ],
-    ]);
-
-    $user = User::create([
-        'name' => $validated['name'],
-        'email' => $validated['email'],
-        'password' => bcrypt($validated['password']),
-        'role' => 'guru',
-    ]);
-
-    Teacher::create([
-        'user_id' => $user->id,
-        'teacher_code' => Teacher::normalizeCodes($validated['teacher_code']),
-    ]);
-
-    return redirect()
-        ->route('admin.guru')
-        ->with('success', 'Guru berhasil ditambahkan.');
-}
+        return redirect()->route('admin.guru')->with('success', 'Guru berhasil ditambahkan.');
+    }
     public function guruEdit($teacher)
     {
         $this->checkAdmin();
 
-        $teacherUser = User::with('teacher')->findOrFail($teacher);
+        $teacherUser = User::with('teacher.codeSubjects')->findOrFail($teacher);
 
-        $classes = ClassRoom::orderBy('name')->get();
         $subjects = Subject::orderBy('name')->get();
 
         return view(
@@ -371,8 +329,8 @@ public function siswaBulkDestroy(Request $request)
             [
                 'teacher' => $teacherUser,
                 'teacherRecord' => $teacherUser->teacher,
+                'codeSubjects' => $teacherUser->teacher?->codeSubjects ?? collect(),
                 'user' => $teacherUser,
-                'classes' => $classes,
                 'subjects' => $subjects,
             ]
         );
@@ -382,9 +340,9 @@ public function siswaBulkDestroy(Request $request)
     {
         $this->checkAdmin();
 
-        $user = User::with('teacher')->find($teacher);
+        $user = User::with('teacher.codeSubjects')->find($teacher);
         if (!$user) {
-            $teacherObj = Teacher::with('user')->find($teacher);
+            $teacherObj = Teacher::with('user.codeSubjects')->find($teacher);
             $user = $teacherObj?->user;
         }
 
@@ -395,92 +353,82 @@ public function siswaBulkDestroy(Request $request)
         $teacherRecord = $user->teacher;
 
         $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-            'email' => [
-                'required',
-                'email',
-                'max:255',
-                'unique:users,email,' . $user->id,
-            ],
-            'password' => [
-                'nullable',
-                'string',
-                'min:6',
-            ],
-            'teacher_code' => [
-                'required',
-                'string',
-                'max:255',
-                function ($attribute, $value, $fail) use ($teacherRecord) {
-                    $codes = preg_split('/[\s,\/]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
-                    if (empty($codes)) {
-                        $fail('Kode guru tidak boleh kosong.');
-                        return;
-                    }
-                    $upperCodes = array_map('strtoupper', $codes);
-                    if (count($upperCodes) !== count(array_unique($upperCodes))) {
-                        $fail('Terdapat duplikasi kode guru dalam input yang Anda masukkan.');
-                        return;
-                    }
-
-                    $otherTeachers = Teacher::with('user')
-                        ->when($teacherRecord, fn($q) => $q->where('id', '!=', $teacherRecord->id))
-                        ->get();
-
-                    foreach ($otherTeachers as $t) {
-                        foreach ($upperCodes as $code) {
-                            if ($t->hasCode($code)) {
-                                $fail("Kode guru '{$code}' sudah digunakan oleh guru lain (" . ($t->user->name ?? 'Guru lain') . ").");
-                                return;
-                            }
-                        }
-                    }
-                },
-            ],
-            'subject_id' => [
-                'nullable',
-                'integer',
-                'exists:subjects,id',
-            ],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
+        $pairs = $this->validateTeacherCodeSubjects($request, $teacherRecord);
 
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
+        DB::transaction(function () use ($user, $validated, $pairs, $teacherRecord): void {
+            $user->name = $validated['name'];
+            $user->email = $validated['email'];
 
-        if (!empty($validated['password'])) {
-            $user->password = bcrypt($validated['password']);
-        }
-
-        $user->save();
-
-        $normalizedTeacherCode = Teacher::normalizeCodes($validated['teacher_code']);
-
-        if ($teacherRecord) {
-            $teacherRecord->update([
-                'teacher_code' => $normalizedTeacherCode,
-                'subject_id' => $validated['subject_id'] ?? null,
-            ]);
-
-            if (!empty($validated['subject_id'])) {
-                $teacherRecord->schedules()->update([
-                    'subject_id' => $validated['subject_id'],
-                ]);
+            if (!empty($validated['password'])) {
+                $user->password = bcrypt($validated['password']);
             }
-        } else {
-            Teacher::create([
-                'user_id' => $user->id,
-                'teacher_code' => $normalizedTeacherCode,
-                'subject_id' => $validated['subject_id'] ?? null,
-            ]);
-        }
+
+            $user->save();
+
+            if ($teacherRecord) {
+                $teacherRecord->syncCodeSubjects($pairs);
+            } else {
+                $teacherRecord = Teacher::create([
+                    'user_id' => $user->id,
+                    'teacher_code' => '',
+                ]);
+                $teacherRecord->syncCodeSubjects($pairs);
+            }
+        });
 
         return redirect()
             ->route('admin.guru')
             ->with('success', 'Data guru berhasil diperbarui.');
+    }
+
+    private function validateTeacherCodeSubjects(Request $request, ?Teacher $teacher = null): array
+    {
+        $validated = $request->validate([
+            'code_subjects' => ['required', 'array', 'min:1'],
+            'code_subjects.*.code' => ['required', 'string', 'max:50'],
+            'code_subjects.*.subject_id' => ['required', 'integer', 'exists:subjects,id'],
+        ]);
+
+        $pairs = collect($validated['code_subjects'])
+            ->map(fn (array $pair) => [
+                'code' => strtoupper(trim($pair['code'])),
+                'subject_id' => (int) $pair['subject_id'],
+            ]);
+        $codes = $pairs->pluck('code');
+        $subjectIds = $pairs->pluck('subject_id');
+
+        if ($codes->unique()->count() !== $codes->count()) {
+            throw ValidationException::withMessages([
+                'code_subjects' => 'Kode guru tidak boleh berulang dalam satu data guru.',
+            ]);
+        }
+
+        if ($codes->contains('')) {
+            throw ValidationException::withMessages([
+                'code_subjects' => 'Kode guru tidak boleh kosong.',
+            ]);
+        }
+
+        if ($subjectIds->unique()->count() !== $subjectIds->count()) {
+            throw ValidationException::withMessages([
+                'code_subjects' => 'Setiap mata pelajaran hanya boleh dipasangkan dengan satu kode pada data guru ini.',
+            ]);
+        }
+
+        $codeInUse = TeacherCodeSubject::whereIn('code', $codes)
+            ->when($teacher, fn ($query) => $query->where('teacher_id', '!=', $teacher->id))
+            ->exists();
+        if ($codeInUse) {
+            throw ValidationException::withMessages([
+                'code_subjects' => 'Salah satu kode guru sudah digunakan oleh guru lain.',
+            ]);
+        }
+
+        return $pairs->all();
     }
 
     public function guruDestroy($teacher)
@@ -523,7 +471,7 @@ public function siswaBulkDestroy(Request $request)
         $this->checkAdmin();
 
         $classes = ClassRoom::withCount('students')
-            ->withCount('schedules')
+            ->withCount(['schedules as schedules_count' => fn ($query) => $query->where('is_active', true)])
             ->orderBy('name')
             ->get();
 
@@ -821,6 +769,7 @@ public function jadwal()
         'classRoom',
         'subject',
     ])
+        ->where('is_active', true)
         ->orderByRaw("
             CASE day
                 WHEN 'Senin' THEN 1
@@ -847,18 +796,9 @@ public function jadwalCreate()
 {
     $this->checkAdmin();
 
-    $teachers = Teacher::with(['user', 'subject'])
-        ->whereHas('user', function ($query) {
-            $query->whereRaw("LOWER(role) = 'guru'");
-        })
-        ->get()
-        ->sortBy(function ($teacher) {
-            return strtolower($teacher->user->name ?? '');
-        });
+    $teacherOptions = $this->scheduleTeacherOptions();
 
     $classes = ClassRoom::orderBy('name')->get();
-
-    $subjects = Subject::orderBy('name')->get();
 
     $days = [
         'Senin',
@@ -873,9 +813,8 @@ public function jadwalCreate()
     return view(
         'auth.admin.jadwal.create',
         compact(
-            'teachers',
+            'teacherOptions',
             'classes',
-            'subjects',
             'days'
         )
     );
@@ -892,6 +831,8 @@ public function jadwalStore(Request $request)
             'integer',
             'exists:teachers,id',
         ],
+
+        'subject_id' => ['required', 'integer', 'exists:subjects,id'],
 
         'class_id' => [
             'required',
@@ -917,9 +858,7 @@ public function jadwalStore(Request $request)
         ],
     ]);
 
-    $teacher = Teacher::findOrFail($validated['teacher_id']);
-    $validated['subject_id'] = $teacher->subject_id
-        ?? Subject::firstOrCreate(['name' => 'Umum'])->id;
+    $this->ensureTeacherSubjectPair($validated['teacher_id'], $validated['subject_id']);
 
     Schedule::create($validated);
 
@@ -939,18 +878,9 @@ public function jadwalEdit(Schedule $schedule)
         'subject',
     ]);
 
-    $teachers = Teacher::with(['user', 'subject'])
-        ->whereHas('user', function ($query) {
-            $query->whereRaw("LOWER(role) = 'guru'");
-        })
-        ->get()
-        ->sortBy(function ($teacher) {
-            return strtolower($teacher->user->name ?? '');
-        });
+    $teacherOptions = $this->scheduleTeacherOptions();
 
     $classes = ClassRoom::orderBy('name')->get();
-
-    $subjects = Subject::orderBy('name')->get();
 
     $days = [
         'Senin',
@@ -966,9 +896,8 @@ public function jadwalEdit(Schedule $schedule)
         'auth.admin.jadwal.edit',
         compact(
             'schedule',
-            'teachers',
+            'teacherOptions',
             'classes',
-            'subjects',
             'days'
         )
     );
@@ -987,6 +916,8 @@ public function jadwalUpdate(
             'integer',
             'exists:teachers,id',
         ],
+
+        'subject_id' => ['required', 'integer', 'exists:subjects,id'],
 
         'class_id' => [
             'required',
@@ -1012,15 +943,42 @@ public function jadwalUpdate(
         ],
     ]);
 
-    $teacher = Teacher::findOrFail($validated['teacher_id']);
-    $validated['subject_id'] = $teacher->subject_id
-        ?? Subject::firstOrCreate(['name' => 'Umum'])->id;
+    $this->ensureTeacherSubjectPair($validated['teacher_id'], $validated['subject_id']);
 
     $schedule->update($validated);
 
     return redirect()
         ->route('admin.jadwal')
         ->with('success', 'Jadwal berhasil diperbarui.');
+}
+
+private function scheduleTeacherOptions()
+{
+    return Teacher::with(['user', 'codeSubjects.subject'])
+        ->whereHas('user', fn ($query) => $query->whereRaw("LOWER(role) = 'guru'"))
+        ->get()
+        ->flatMap(function (Teacher $teacher) {
+            return $teacher->codeSubjects
+                ->filter(fn (TeacherCodeSubject $pair) => $pair->subject)
+                ->map(fn (TeacherCodeSubject $pair) => [
+                    'teacher_id' => $teacher->id,
+                    'subject_id' => $pair->subject_id,
+                    'code' => $pair->code,
+                    'teacher_name' => $teacher->user->name ?? 'Guru #' . $teacher->id,
+                    'subject_name' => $pair->subject->name,
+                ]);
+        })
+        ->sortBy(fn (array $option) => strtolower($option['teacher_name'] . ' ' . $option['code']))
+        ->values();
+}
+
+private function ensureTeacherSubjectPair(int $teacherId, int $subjectId): void
+{
+    if (!TeacherCodeSubject::where('teacher_id', $teacherId)->where('subject_id', $subjectId)->exists()) {
+        throw ValidationException::withMessages([
+            'teacher_id' => 'Mata pelajaran tidak sesuai dengan pasangan kode guru yang dipilih.',
+        ]);
+    }
 }
 
 
@@ -1461,7 +1419,7 @@ public function jadwalBulkDestroy(Request $request)
                 'classRoom',
                 'subject',
                 'teacher.user',
-            ])->where(function ($q) use ($todayIndo) {
+            ])->where('is_active', true)->where(function ($q) use ($todayIndo) {
                 $q->where('day', $todayIndo)->orWhere('day', now()->format('l'));
             });
 

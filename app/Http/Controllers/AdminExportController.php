@@ -47,7 +47,7 @@ class AdminExportController extends Controller
             'guru'           => User::whereRaw("LOWER(role) = 'guru'")->count(),
             'kelas'          => ClassRoom::count(),
             'mata-pelajaran' => Subject::count(),
-            'schedule'       => Schedule::count(),
+            'schedule'       => Schedule::where('is_active', true)->count(),
             'absensi'        => ClassSession::count(), // Rekap absensi guru = jumlah sesi mengajar
             'monitoring'     => ClassSession::count(),
         ];
@@ -123,7 +123,10 @@ class AdminExportController extends Controller
 
             case 'guru':
                 $headers = ['No', 'Kode Guru', 'Nama Guru', 'Email', 'Jumlah Jadwal', 'Tanggal Dibuat'];
-                $teachers = Teacher::with('user', 'schedules')->get()->sortBy(function ($t) {
+                $teachers = Teacher::with([
+                    'user',
+                    'schedules' => fn ($query) => $query->where('is_active', true),
+                ])->get()->sortBy(function ($t) {
                     return strtolower($t->user->name ?? '');
                 });
 
@@ -145,7 +148,10 @@ class AdminExportController extends Controller
 
             case 'kelas':
                 $headers = ['No', 'Nama Kelas', 'Ruangan', 'Jumlah Siswa', 'Jumlah Jadwal', 'QR Token'];
-                $classes = ClassRoom::withCount('students')->withCount('schedules')->orderBy('name')->get();
+                $classes = ClassRoom::withCount('students')
+                    ->withCount(['schedules as schedules_count' => fn ($query) => $query->where('is_active', true)])
+                    ->orderBy('name')
+                    ->get();
 
                 foreach ($classes as $idx => $cls) {
                     $data[] = [
@@ -161,7 +167,9 @@ class AdminExportController extends Controller
 
             case 'mata-pelajaran':
                 $headers = ['No', 'Nama Mata Pelajaran', 'Jumlah Jadwal'];
-                $subjects = Subject::withCount('schedules')->orderBy('name')->get();
+                $subjects = Subject::withCount(['schedules as schedules_count' => fn ($query) => $query->where('is_active', true)])
+                    ->orderBy('name')
+                    ->get();
 
                 foreach ($subjects as $idx => $subj) {
                     $data[] = [
@@ -178,6 +186,7 @@ class AdminExportController extends Controller
                 $classId = $request->input('class_id');
 
                 $query = Schedule::with(['classRoom', 'subject', 'teacher.user'])
+                    ->where('is_active', true)
                     ->orderByRaw("
                         CASE day
                             WHEN 'Senin' THEN 1

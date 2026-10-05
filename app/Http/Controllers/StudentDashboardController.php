@@ -51,6 +51,7 @@ class StudentDashboardController extends Controller
                 $query->where('day', $todayIndo)
                       ->orWhere('day', now()->format('l'));
             })
+            ->where('is_active', true)
             ->orderBy('start_time')
             ->get();
 

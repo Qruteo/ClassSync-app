@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ClassSync membantu sekolah mengelola kelas, jadwal pelajaran, presensi siswa, dan sesi mengajar guru dalam satu platform yang mudah digunakan.">
     <title>ClassSync - Classroom Management</title>
 
     <style>
