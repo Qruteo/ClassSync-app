@@ -172,7 +172,7 @@
 
         .role-option input:checked + .role-box {
             border: 2px solid #2864df;
-            background: #f5f9ff;
+            background: #5170ff;
         }
 
         .role-icon {
@@ -184,6 +184,10 @@
         .role-name {
             font-size: 14px;
             color: #111827;
+        }
+
+        .role-option input:checked + .role-box .role-name {
+            color: #ffffff;
         }
 
         /* FORM */
@@ -378,54 +382,54 @@
 
             <div class="role-container">
 
-    {{-- ADMIN --}}
-    <label class="role-option">
-        <input
-            type="radio"
-            name="role"
-            value="admin"
-            {{ old('role', 'admin') === 'admin' ? 'checked' : '' }}
-        >
+            {{-- ADMIN --}}
+            <label class="role-option">
+                <input
+                    type="radio"
+                    name="role"
+                    value="admin"
+                    {{ old('role', 'admin') === 'admin' ? 'checked' : '' }}
+                >
 
-        <div class="role-box">
-            <div class="role-icon">🛡️</div>
-            <div class="role-name">Admin</div>
-        </div>
-    </label>
-
-
-    {{-- GURU --}}
-    <label class="role-option">
-        <input
-            type="radio"
-            name="role"
-            value="guru"
-            {{ old('role') === 'guru' ? 'checked' : '' }}
-        >
-
-        <div class="role-box">
-            <div class="role-icon">👩‍🏫</div>
-            <div class="role-name">Guru</div>
-        </div>
-    </label>
+                <div class="role-box">
+                    <div class="role-icon">🛡️</div>
+                    <div class="role-name">Admin</div>
+                </div>
+            </label>
 
 
-    {{-- SISWA --}}
-    <label class="role-option">
-        <input
-            type="radio"
-            name="role"
-            value="siswa"
-            {{ old('role') === 'siswa' ? 'checked' : '' }}
-        >
+            {{-- GURU --}}
+            <label class="role-option">
+                <input
+                    type="radio"
+                    name="role"
+                    value="guru"
+                    {{ old('role') === 'guru' ? 'checked' : '' }}
+                >
 
-        <div class="role-box">
-            <div class="role-icon">🎓</div>
-            <div class="role-name">Siswa</div>
-        </div>
-    </label>
+                <div class="role-box">
+                    <div class="role-icon">👩‍🏫</div>
+                    <div class="role-name">Guru</div>
+                </div>
+            </label>
 
-</div>
+
+            {{-- SISWA --}}
+            <label class="role-option">
+                <input
+                    type="radio"
+                    name="role"
+                    value="siswa"
+                    {{ old('role') === 'siswa' ? 'checked' : '' }}
+                >
+
+                <div class="role-box">
+                    <div class="role-icon">🎓</div>
+                    <div class="role-name">Siswa</div>
+                </div>
+            </label>
+
+    </div>
 
             <!-- EMAIL -->
             <div class="form-group">
