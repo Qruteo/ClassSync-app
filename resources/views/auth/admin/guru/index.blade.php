@@ -41,6 +41,23 @@
 
     </div>
 
+    <form method="GET" action="{{ route('admin.guru') }}" class="mb-6 flex flex-col sm:flex-row gap-3">
+        <label for="teacher-search" class="sr-only">Cari guru</label>
+        <input id="teacher-search" type="search" name="search" value="{{ $search }}"
+               placeholder="Cari nama, email, kode guru, atau mata pelajaran..."
+               class="w-full sm:max-w-md rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+        <button type="submit"
+                class="rounded-lg bg-gray-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900">
+            🔍 Cari
+        </button>
+        @if($search !== '')
+            <a href="{{ route('admin.guru') }}"
+               class="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-center text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                Reset
+            </a>
+        @endif
+    </form>
+
 
     @if(session('success'))
 

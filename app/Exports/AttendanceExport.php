@@ -24,7 +24,14 @@ class AttendanceExport implements FromCollection, WithHeadings
             ->map(function ($attendance) {
                 return [
                     'Nama Siswa' => $attendance->student->name ?? '-',
-                    'Status' => ucfirst($attendance->status),
+                    'Status' => match ($attendance->status) {
+                        'present', 'hadir' => 'Hadir',
+                        'late', 'terlambat' => 'Terlambat',
+                        'sakit' => 'Sakit',
+                        'izin' => 'Izin',
+                        'absent', 'alfa' => 'Alfa',
+                        default => ucfirst($attendance->status),
+                    },
                     'Waktu Absensi' => $attendance->attendance_time
                         ? $attendance->attendance_time->format('H:i:s')
                         : '-',

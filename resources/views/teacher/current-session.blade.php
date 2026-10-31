@@ -233,10 +233,10 @@
                                 ->where('student_id', $student->id)
                                 ->first();
 
-                            $status = $attendance?->status ?? null;
+                            $status = $attendance?->status ?? 'hadir';
                         @endphp
 
-                        <tr class="hover:bg-slate-50/60 transition">
+                        <tr class="hover:bg-slate-50/60 transition" data-student-row data-status="{{ $status }}" data-student-name="{{ $student->name }}">
                             {{-- NO --}}
                             <td class="px-6 py-4 text-sm text-slate-400 font-medium">
                                 {{ $index + 1 }}
@@ -275,7 +275,7 @@
                                         @csrf
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="hadir">
-                                        <button type="submit" title="Tandai Hadir"
+                                        <button type="submit" title="Tandai Hadir" data-status-button="hadir"
                                             class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
                                             {{ in_array($status, ['hadir','present'])
                                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
@@ -289,7 +289,7 @@
                                         @csrf
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="izin">
-                                        <button type="submit" title="Tandai Izin"
+                                        <button type="submit" title="Tandai Izin" data-status-button="izin"
                                             class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
                                             {{ $status === 'izin'
                                                 ? 'bg-blue-500 text-white border-blue-500 shadow-sm'
@@ -303,7 +303,7 @@
                                         @csrf
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="sakit">
-                                        <button type="submit" title="Tandai Sakit"
+                                        <button type="submit" title="Tandai Sakit" data-status-button="sakit"
                                             class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
                                             {{ $status === 'sakit'
                                                 ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
@@ -317,7 +317,7 @@
                                         @csrf
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="alfa">
-                                        <button type="submit" title="Tandai Alfa"
+                                        <button type="submit" title="Tandai Alfa" data-status-button="alfa"
                                             class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
                                             {{ in_array($status, ['alfa','absent'])
                                                 ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
@@ -326,12 +326,19 @@
                                         </button>
                                     </form>
 
-                                    {{-- BADGE jika belum absen --}}
-                                    @if(!$attendance)
-                                        <span class="ml-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200">
-                                            Belum Absen
-                                        </span>
-                                    @endif
+                                    {{-- TERLAMBAT --}}
+                                    <form method="POST" action="{{ route('teacher.session.attendance', ['classSession' => $classSession->id]) }}">
+                                        @csrf
+                                        <input type="hidden" name="student_id" value="{{ $student->id }}">
+                                        <input type="hidden" name="status" value="terlambat">
+                                        <button type="submit" title="Tandai Terlambat" data-status-button="terlambat"
+                                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
+                                            {{ in_array($status, ['terlambat','late'])
+                                                ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
+                                                : 'bg-white text-orange-600 border-orange-300 hover:bg-orange-50' }}">
+                                            Terlambat
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
 
@@ -352,5 +359,111 @@
     </div>
 
 </div>
+
+<div id="attendance-overview" class="max-w-5xl mx-auto mt-6 bg-blue-50 border border-blue-200 rounded-2xl p-5">
+    <h3 class="font-bold text-blue-900">Overview sebelum submit</h3>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-sm">
+        <div>Hadir: <strong id="overview-hadir">0</strong></div>
+        <div>Terlambat: <strong id="overview-terlambat">0</strong></div>
+        <div>Sakit: <strong id="overview-sakit">0</strong></div>
+        <div>Izin: <strong id="overview-izin">0</strong></div>
+        <div>Alfa: <strong id="overview-alfa">0</strong></div>
+    </div>
+    <p class="mt-3 text-xs text-blue-800"><strong>Materi:</strong> <span id="overview-material">-</span></p>
+    <p class="text-xs text-blue-800"><strong>Catatan:</strong> <span id="overview-notes">-</span></p>
+    <p class="mt-2 text-xs text-blue-800"><strong>Siswa Alfa:</strong> <span id="overview-alfa-names">-</span></p>
+    <p class="text-xs text-blue-800"><strong>Siswa Sakit:</strong> <span id="overview-sakit-names">-</span></p>
+    <p class="text-xs text-blue-800"><strong>Siswa Izin:</strong> <span id="overview-izin-names">-</span></p>
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const statusLabels = {
+        hadir: 'Hadir',
+        present: 'Hadir',
+        terlambat: 'Terlambat',
+        late: 'Terlambat',
+        sakit: 'Sakit',
+        izin: 'Izin',
+        alfa: 'Alfa',
+        absent: 'Alfa'
+    };
+
+    function updateOverview() {
+        const counts = { hadir: 0, terlambat: 0, sakit: 0, izin: 0, alfa: 0 };
+        const names = { sakit: [], izin: [], alfa: [] };
+        document.querySelectorAll('[data-student-row]').forEach(function (row) {
+            const status = row.dataset.status || 'hadir';
+            const normalized = statusLabels[status] === 'Terlambat' ? 'terlambat'
+                : statusLabels[status] === 'Sakit' ? 'sakit'
+                : statusLabels[status] === 'Izin' ? 'izin'
+                : statusLabels[status] === 'Alfa' ? 'alfa' : 'hadir';
+            counts[normalized]++;
+            if (names[normalized]) names[normalized].push(row.dataset.studentName);
+        });
+        Object.keys(counts).forEach(function (key) {
+            const element = document.getElementById('overview-' + key);
+            if (element) element.textContent = counts[key];
+        });
+        ['alfa', 'sakit', 'izin'].forEach(function (key) {
+            const element = document.getElementById('overview-' + key + '-names');
+            if (element) element.textContent = names[key].join(', ') || '-';
+        });
+        document.getElementById('overview-material').textContent = document.getElementById('material')?.value || '-';
+        document.getElementById('overview-notes').textContent = document.getElementById('notes')?.value || '-';
+    }
+
+    document.querySelectorAll('[data-student-row] form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            const button = form.querySelector('[data-status-button]');
+            const row = form.closest('[data-student-row]');
+            const token = form.querySelector('input[name="_token"]').value;
+            const body = new URLSearchParams(new FormData(form));
+
+            fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': token
+                },
+                body: body
+            }).then(function (response) {
+                if (!response.ok) throw new Error('Gagal menyimpan presensi.');
+                return response.json();
+            }).then(function (result) {
+                row.dataset.status = result.status;
+                row.querySelectorAll('[data-status-button]').forEach(function (statusButton) {
+                    statusButton.classList.remove('bg-emerald-500', 'text-white', 'border-emerald-500', 'bg-blue-500', 'border-blue-500', 'bg-amber-500', 'border-amber-500', 'bg-rose-500', 'border-rose-500', 'bg-orange-500', 'border-orange-500');
+                    if (statusButton.dataset.statusButton === result.status) {
+                        statusButton.classList.add(
+                            result.status === 'hadir' ? 'bg-emerald-500' :
+                            result.status === 'izin' ? 'bg-blue-500' :
+                            result.status === 'sakit' ? 'bg-amber-500' :
+                            result.status === 'terlambat' ? 'bg-orange-500' : 'bg-rose-500',
+                            'text-white',
+                            result.status === 'hadir' ? 'border-emerald-500' :
+                            result.status === 'izin' ? 'border-blue-500' :
+                            result.status === 'sakit' ? 'border-amber-500' :
+                            result.status === 'terlambat' ? 'border-orange-500' : 'border-rose-500'
+                        );
+                    }
+                });
+                updateOverview();
+            }).catch(function (error) {
+                window.alert(error.message);
+            });
+        });
+    });
+
+    document.querySelectorAll('#material, #notes').forEach(function (input) {
+        input.addEventListener('input', updateOverview);
+    });
+    updateOverview();
+});
+</script>
+@endpush
 
 @endsection

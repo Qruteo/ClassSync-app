@@ -89,7 +89,7 @@ class TeacherSessionController extends Controller
         // Validasi data absensi
         $validated = $request->validate([
             'student_id' => 'required|exists:users,id',
-            'status'     => 'required|in:hadir,present,izin,sakit,alfa,late,absent',
+            'status'     => 'required|in:hadir,present,izin,sakit,alfa,terlambat,late,absent',
             'notes'      => 'nullable|string',
         ]);
 
@@ -112,7 +112,7 @@ class TeacherSessionController extends Controller
         }
 
         // Simpan / update absensi
-        Attendance::updateOrCreate(
+        $attendance = Attendance::updateOrCreate(
             [
                 'class_session_id' => $classSession->id,
                 'student_id' => $validated['student_id'],
@@ -123,6 +123,15 @@ class TeacherSessionController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]
         );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'student_id' => $attendance->student_id,
+                'status' => $attendance->status,
+                'attendance_time' => $attendance->attendance_time?->format('H:i'),
+            ]);
+        }
 
         return back()->with(
             'success',
@@ -170,6 +179,20 @@ class TeacherSessionController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        $students = $classSession->schedule->classRoom->students()->get();
+        foreach ($students as $student) {
+            Attendance::firstOrCreate(
+                [
+                    'class_session_id' => $classSession->id,
+                    'student_id' => $student->id,
+                ],
+                [
+                    'status' => 'hadir',
+                    'attendance_time' => now(),
+                ]
+            );
+        }
+
         // Submit session: update end_time ke waktu submit saat ini (now())
         $classSession->update([
             'material' => $validated['material'],
@@ -188,7 +211,7 @@ class TeacherSessionController extends Controller
 
     /**
      * Export absensi sesi ke CSV — menyertakan seluruh siswa di kelas,
-     * termasuk yang belum absen (ditampilkan sebagai "Belum Absen").
+     * termasuk yang belum memiliki record presensi (ditampilkan sebagai "Alfa").
      */
     public function export(ClassSession $classSession)
     {
@@ -236,9 +259,10 @@ class TeacherSessionController extends Controller
                     'izin'   => 'Izin',
                     'sakit'  => 'Sakit',
                     'alfa'   => 'Alfa',
+                    'terlambat' => 'Terlambat',
                     'late'   => 'Terlambat',
-                    'absent' => 'Alfa',
-                    default  => 'Belum Absen',
+                    'absent'  => 'Alfa',
+                    default  => 'Alfa',
                 };
 
                 fputcsv($handle, [

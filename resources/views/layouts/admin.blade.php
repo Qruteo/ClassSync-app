@@ -30,6 +30,13 @@
             color: white;
             box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
         }
+
+        @media (min-width: 1024px) {
+            #sidebar.sidebar-closed {
+                margin-left: -16rem;
+                transform: translateX(-100%);
+            }
+        }
     </style>
 
     @stack('styles')
@@ -58,7 +65,7 @@
 
         <div class="flex-1 flex flex-col min-h-0">
             <!-- ================= LOGO ================= -->
-            <div class="h-20 flex items-center px-5 border-b border-slate-200 shrink-0">
+            <div class="h-20 flex items-center justify-between px-5 border-b border-slate-200 shrink-0">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center">
                     <img
                         src="{{ asset('images/classsync-logo.png') }}"
@@ -67,6 +74,13 @@
                         onerror="this.onerror=null; this.src=''; this.insertAdjacentHTML('beforebegin', '<div class=\'flex items-center gap-3\'><div class=\'w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-md\'>C</div><div><span class=\'text-lg font-bold text-slate-900\'>Class<span class=\'text-blue-600\'>Sync</span></span><span class=\'block text-[10px] font-semibold text-blue-600 tracking-wider uppercase\'>Admin Panel</span></div></div>'); this.remove();"
                     >
                 </a>
+                <button
+                    type="button"
+                    onclick="toggleSidebar()"
+                    aria-label="Tutup sidebar"
+                    class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition">
+                    <span class="text-xl leading-none">×</span>
+                </button>
             </div>
 
             <!-- ================= NAVIGATION ================= -->
@@ -183,7 +197,8 @@
                 <!-- MOBILE MENU BUTTON -->
                 <button
                     onclick="toggleSidebar()"
-                    class="lg:hidden w-10 h-10 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center text-lg font-bold transition">
+                    aria-label="Buka atau tutup sidebar"
+                    class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center text-lg font-bold transition">
                     ☰
                 </button>
 
@@ -236,6 +251,7 @@
         const backdrop = document.getElementById('sidebar-backdrop');
 
         sidebar.classList.toggle('-translate-x-full');
+        sidebar.classList.toggle('sidebar-closed');
         if (backdrop) {
             backdrop.classList.toggle('hidden');
         }

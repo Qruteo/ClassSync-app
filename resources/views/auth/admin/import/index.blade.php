@@ -55,9 +55,9 @@
                 @php
                     $types = [
                         'siswa' => ['label' => 'Data Siswa', 'icon' => '👨‍🎓', 'desc' => 'Nama, Email, NIS, Kelas'],
-                        'guru' => ['label' => 'Data Guru', 'icon' => '👩‍🏫', 'desc' => 'Kode dan Subject ID berpasangan sesuai urutan'],
+                        'guru' => ['label' => 'Data Guru', 'icon' => '👩‍🏫', 'desc' => 'Kode guru dan kode mata pelajaran berpasangan'],
                         'kelas' => ['label' => 'Data Kelas', 'icon' => '🏫', 'desc' => 'Nama Kelas, Ruangan'],
-                        'mata-pelajaran' => ['label' => 'Mata Pelajaran', 'icon' => '📚', 'desc' => 'Nama Mata Pelajaran'],
+                        'mata-pelajaran' => ['label' => 'Mata Pelajaran', 'icon' => '📚', 'desc' => 'Nama dan kode mata pelajaran'],
                         'schedule' => ['label' => 'Schedule Matrix', 'icon' => '🗓️', 'desc' => 'Jadwal 10 JP per Kelas'],
                     ];
                 @endphp

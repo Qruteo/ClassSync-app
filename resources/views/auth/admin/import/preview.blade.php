@@ -175,7 +175,8 @@
                                             <span class="text-xs text-slate-500">Ruangan: {{ $d['ruangan'] ?: '-' }}</span>
                                         </div>
                                     @elseif($type === 'mata-pelajaran')
-                                        <span class="font-bold text-slate-900">{{ $d['nama_mata_pelajaran'] }}</span>
+                                        <span class="font-bold text-slate-900 block">{{ $d['nama_mata_pelajaran'] }}</span>
+                                        <span class="text-xs text-slate-500">Kode: {{ $d['subject_code'] ?? '-' }}</span>
                                     @elseif($type === 'schedule')
                                         <div>
                                             <span class="font-bold text-slate-900 block">Kelas: {{ $d['kelas'] }}</span>

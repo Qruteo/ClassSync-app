@@ -40,6 +40,9 @@ class DataImportService
             'mata_pelajaran' => 'nama_mata_pelajaran',
             'mapel' => 'nama_mata_pelajaran',
             'nama_mapel' => 'nama_mata_pelajaran',
+            'subject_code' => 'subject_code',
+            'kode_mata_pelajaran' => 'subject_code',
+            'kode_mapel' => 'subject_code',
             'jp1' => 'jp_1',
             'jp2' => 'jp_2',
             'jp3' => 'jp_3',
@@ -201,7 +204,7 @@ class DataImportService
                 if (!in_array('nama', $headers)) $errors[] = "Kolom 'Nama' tidak ditemukan.";
                 if (!in_array('email', $headers)) $errors[] = "Kolom 'Email' tidak ditemukan.";
                 if (!in_array('kode_guru', $headers)) $errors[] = "Kolom 'Kode Guru' (misal kode 2 huruf) tidak ditemukan.";
-                if (!in_array('subject_id', $headers)) $errors[] = "Kolom 'Subject ID' wajib ada dan harus mengacu ke ID pada tabel mata pelajaran.";
+                if (!in_array('subject_code', $headers)) $errors[] = "Kolom 'Kode Mata Pelajaran' wajib ada dan harus mengacu ke kode pada tabel mata pelajaran.";
                 break;
 
             case 'kelas':
@@ -213,6 +216,9 @@ class DataImportService
             case 'mata-pelajaran':
                 if (!in_array('nama_mata_pelajaran', $headers) && !in_array('nama', $headers)) {
                     $errors[] = "Kolom 'Nama Mata Pelajaran' atau 'Nama' tidak ditemukan.";
+                }
+                if (!in_array('subject_code', $headers)) {
+                    $errors[] = "Kolom 'Kode Mata Pelajaran' wajib ada.";
                 }
                 break;
 
@@ -298,7 +304,15 @@ class DataImportService
         $existingUsersEmail = User::pluck('id', 'email')->mapWithKeys(fn($id, $e) => [strtolower(trim($e)) => $id])->all();
         $existingUsersNis = User::whereNotNull('nis')->pluck('id', 'nis')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
         $existingSubjects = Subject::pluck('id', 'name')->mapWithKeys(fn($id, $n) => [strtoupper(trim($n)) => $id])->all();
+        $existingSubjectCodes = Subject::whereNotNull('code')
+            ->pluck('id', 'code')
+            ->mapWithKeys(fn ($id, $code) => [strtoupper(trim($code)) => $id])
+            ->all();
         $subjectIds = Subject::pluck('name', 'id')->all();
+        $subjectCodes = Subject::pluck('id', 'code')
+            ->mapWithKeys(fn ($id, $code) => [strtoupper(trim($code)) => $id])
+            ->all();
+        $subjectNamesById = Subject::pluck('name', 'id')->all();
 
         // Schedule day & timeslot configuration
         $day = $options['day'] ?? 'Senin';
@@ -480,7 +494,7 @@ class DataImportService
                 $nama = trim($row['nama'] ?? '');
                 $email = strtolower(trim($row['email'] ?? ''));
                 $kodeGuruRaw = trim($row['kode_guru'] ?? '');
-                $subjectIdRaw = trim($row['subject_id'] ?? '');
+                $subjectCodeRaw = trim($row['subject_code'] ?? '');
                 $password = trim($row['password'] ?? '');
 
                 if (empty($nama)) $errors[] = "Nama tidak boleh kosong.";
@@ -501,16 +515,19 @@ class DataImportService
                     }
                 }
 
-                $inputSubjectIds = $subjectIdRaw === ''
+                $inputSubjectCodes = $subjectCodeRaw === ''
                     ? []
-                    : array_map('intval', preg_split('/[\s,\/]+/', $subjectIdRaw, -1, PREG_SPLIT_NO_EMPTY));
-                foreach ($inputSubjectIds as $subjectId) {
-                    if (!isset($subjectIds[$subjectId])) {
-                        $errors[] = "Subject ID '$subjectId' tidak ditemukan pada tabel mata pelajaran.";
+                    : array_map('strtoupper', preg_split('/[\s,\/]+/', $subjectCodeRaw, -1, PREG_SPLIT_NO_EMPTY));
+                $inputSubjectIds = [];
+                foreach ($inputSubjectCodes as $subjectCode) {
+                    if (!isset($subjectCodes[$subjectCode])) {
+                        $errors[] = "Kode mata pelajaran '$subjectCode' tidak ditemukan pada tabel mata pelajaran.";
+                    } else {
+                        $inputSubjectIds[] = $subjectCodes[$subjectCode];
                     }
                 }
                 if (count($inputSubjectIds) > 1 && count($inputSubjectIds) !== count($inputCodes)) {
-                    $errors[] = 'Jumlah Subject ID harus sama dengan jumlah kode guru, atau isi satu Subject ID untuk semua kode.';
+                    $errors[] = 'Jumlah kode mata pelajaran harus sama dengan jumlah kode guru, atau isi satu kode untuk semua kode guru.';
                 }
                 if (count($inputSubjectIds) === 1 && count($inputCodes) > 1) {
                     $inputSubjectIds = array_fill(0, count($inputCodes), $inputSubjectIds[0]);
@@ -527,12 +544,13 @@ class DataImportService
                 } else {
                     $codeSubjects = [];
                 }
-                $codeSubjects = array_map(function (array $pair) use ($subjectIds): array {
-                    $pair['subject_name'] = $subjectIds[$pair['subject_id']] ?? '-';
+                $codeSubjects = array_map(function (array $pair) use ($inputSubjectCodes, $inputSubjectIds, $subjectNamesById): array {
+                    $pair['subject_code'] = $inputSubjectCodes[array_search($pair['subject_id'], $inputSubjectIds, true)] ?? '-';
+                    $pair['subject_name'] = $subjectNamesById[$pair['subject_id']] ?? '-';
                     return $pair;
                 }, $codeSubjects);
                 if (empty($inputSubjectIds)) {
-                    $errors[] = 'Subject ID wajib diisi untuk setiap kode guru.';
+                    $errors[] = 'Kode mata pelajaran wajib diisi untuk setiap kode guru.';
                 }
                 if (count(array_unique($inputSubjectIds)) !== count($inputSubjectIds)) {
                     $errors[] = 'Setiap mata pelajaran hanya boleh dipasangkan dengan satu kode pada data guru ini.';
@@ -627,9 +645,9 @@ class DataImportService
                     'codes'        => $inputCodes,
                     'code_subjects' => $codeSubjects,
                     'is_update'    => $isUpdate,   // true → same teacher, new/changed codes
-                    'subject_id'   => $inputSubjectIds[0] ?? null,
+                    'subject_code' => $inputSubjectCodes[0] ?? null,
                     'subject_name' => implode(', ', array_unique(array_map(
-                        fn (int $id) => $subjectIds[$id] ?? '-',
+                        fn (int $id) => $subjectNamesById[$id] ?? '-',
                         $inputSubjectIds
                     ))),
                     'password'     => $password,
@@ -662,8 +680,13 @@ class DataImportService
 
             } elseif ($type === 'mata-pelajaran') {
                 $namaMapel = trim($row['nama_mata_pelajaran'] ?? $row['nama'] ?? '');
+                $subjectCode = strtoupper(trim($row['subject_code'] ?? ''));
 
                 if (empty($namaMapel)) $errors[] = "Nama mata pelajaran tidak boleh kosong.";
+                if (empty($subjectCode)) $errors[] = "Kode mata pelajaran tidak boleh kosong.";
+                if ($subjectCode !== '' && !preg_match('/^[A-Z0-9_-]+$/', $subjectCode)) {
+                    $errors[] = "Kode mata pelajaran '$subjectCode' hanya boleh berisi huruf, angka, tanda hubung, atau garis bawah.";
+                }
 
                 $key = strtoupper($namaMapel);
                 if (isset($seenKeys['mapel'][$key])) {
@@ -677,10 +700,21 @@ class DataImportService
                     $isDuplicate = true;
                     $dupReason = "Mata pelajaran '$namaMapel' sudah ada di database.";
                 }
+                if (!$isDuplicate && isset($existingSubjectCodes[$subjectCode])) {
+                    $isDuplicate = true;
+                    $dupReason = "Kode mata pelajaran '$subjectCode' sudah digunakan di database.";
+                }
+                if (!$isDuplicate && isset($seenKeys['subject_code'][$subjectCode])) {
+                    $isDuplicate = true;
+                    $dupReason = "Kode mata pelajaran '$subjectCode' duplikat di dalam file.";
+                } elseif ($subjectCode !== '') {
+                    $seenKeys['subject_code'][$subjectCode] = true;
+                }
 
                 $rowData = [
                     'row_num' => $rowNum,
                     'nama_mata_pelajaran' => $namaMapel,
+                    'subject_code' => $subjectCode,
                 ];
 
             } elseif ($type === 'schedule') {
@@ -1007,12 +1041,26 @@ class DataImportService
 
                 } elseif ($type === 'mata-pelajaran') {
                     $namaMapel = $data['nama_mata_pelajaran'];
-                    $subject = Subject::where('name', $namaMapel)->first();
+                    $subjectCode = $data['subject_code'];
+                    $subject = Subject::where('name', $namaMapel)
+                        ->orWhere('code', $subjectCode)
+                        ->first();
 
                     if ($subject) {
-                        $report['skipped']++;
+                        if ($duplicateStrategy === 'update') {
+                            $subject->update([
+                                'name' => $namaMapel,
+                                'code' => $subjectCode,
+                            ]);
+                            $report['updated']++;
+                        } else {
+                            $report['skipped']++;
+                        }
                     } else {
-                        Subject::create(['name' => $namaMapel]);
+                        Subject::create([
+                            'name' => $namaMapel,
+                            'code' => $subjectCode,
+                        ]);
                         $report['inserted']++;
                     }
 
@@ -1092,14 +1140,14 @@ class DataImportService
                 break;
 
             case 'guru':
-                $sampleSubjectIds = Subject::orderBy('id')->limit(2)->pluck('id')->values();
-                $subjectIdOne = $sampleSubjectIds->get(0, '');
-                $subjectIdTwo = $sampleSubjectIds->get(1, '');
-                $sampleCodes = $subjectIdTwo !== '' ? '"AD, AD1"' : 'AD';
-                $sampleMappedSubjects = $subjectIdTwo !== '' ? "\"{$subjectIdOne}, {$subjectIdTwo}\"" : (string) $subjectIdOne;
-                $csv .= "nama,email,kode_guru,subject_id,password\n";
+                $sampleSubjectCodes = Subject::whereNotNull('code')->orderBy('id')->limit(2)->pluck('code')->values();
+                $subjectCodeOne = $sampleSubjectCodes->get(0, 'MTK');
+                $subjectCodeTwo = $sampleSubjectCodes->get(1, 'IPA');
+                $sampleCodes = $subjectCodeTwo !== '' ? '"AD, AD1"' : 'AD';
+                $sampleMappedSubjects = $subjectCodeTwo !== '' ? "\"{$subjectCodeOne}, {$subjectCodeTwo}\"" : (string) $subjectCodeOne;
+                $csv .= "nama,email,kode_guru,subject_code,password\n";
                 $csv .= "Drs. Ahmad Dahlan,ahmad@classsync.sch.id,{$sampleCodes},{$sampleMappedSubjects},guru12345\n";
-                $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN," . ($subjectIdTwo !== '' ? $subjectIdTwo : $subjectIdOne) . ",guru12345\n";
+                $csv .= "Siti Nurhaliza M.Pd,sitinur@classsync.sch.id,SN," . $subjectCodeTwo . ",guru12345\n";
                 $csv .= "Bambang Wijaya S.Pd,bambang@classsync.sch.id,BW,,guru12345\n";
                 $csv .= "Andreas Silaban S.Pd,andreas@classsync.sch.id,AS,,guru12345\n";
                 break;
@@ -1113,11 +1161,11 @@ class DataImportService
                 break;
 
             case 'mata-pelajaran':
-                $csv .= "nama_mata_pelajaran\n";
-                $csv .= "Matematika\n";
-                $csv .= "Bahasa Indonesia\n";
-                $csv .= "Fisika\n";
-                $csv .= "Pendidikan Agama\n";
+                $csv .= "nama_mata_pelajaran,subject_code\n";
+                $csv .= "Matematika,MTK\n";
+                $csv .= "Bahasa Indonesia,BIND\n";
+                $csv .= "Fisika,FIS\n";
+                $csv .= "Pendidikan Agama,PAI\n";
                 break;
 
             case 'schedule':

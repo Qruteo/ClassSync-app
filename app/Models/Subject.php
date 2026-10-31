@@ -11,6 +11,7 @@ class Subject extends Model
 
     protected $fillable = [
         'name',
+        'code',
     ];
 
     public function schedules()

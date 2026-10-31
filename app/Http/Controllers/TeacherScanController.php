@@ -54,7 +54,8 @@ class TeacherScanController extends Controller
         )->first();
 
         if (!$classRoom) {
-            return back()
+            return redirect()
+                ->route('teacher.scan')
                 ->with('error', 'QR Code kelas tidak valid.');
         }
 
@@ -74,12 +75,11 @@ class TeacherScanController extends Controller
         ];
         $todayIndo = $dayMap[now()->format('l')] ?? now()->format('l');
 
-        $schedules = Schedule::with([
+        $teacherSchedulesToday = Schedule::with([
             'classRoom',
             'subject',
         ])
         ->where('teacher_id', $teacher->id)
-        ->where('class_id', $classRoom->id)
         ->where('is_active', true)
         ->where(function ($query) use ($todayIndo) {
             $query->where('day', $todayIndo)
@@ -88,12 +88,18 @@ class TeacherScanController extends Controller
         ->orderBy('start_time')
         ->get();
 
+        $schedules = $teacherSchedulesToday
+            ->where('class_id', $classRoom->id)
+            ->values();
+
         if ($schedules->isEmpty()) {
-            return back()
-                ->with(
-                    'error',
-                    'Tidak ada jadwal Anda untuk kelas ini hari ini.'
-                );
+            $message = $teacherSchedulesToday->isEmpty()
+                ? 'Anda tidak memiliki jadwal mengajar hari ini.'
+                : 'QR Code yang dipindai bukan QR Code kelas yang sesuai dengan jadwal Anda hari ini.';
+
+            return redirect()
+                ->route('teacher.scan')
+                ->with('error', $message);
         }
 
 
@@ -105,61 +111,98 @@ class TeacherScanController extends Controller
         $today = $now->toDateString();
         $toleranceMinutes = 15; // Boleh scan 15 menit sebelum kelas mulai
 
-        $schedule = null;
-        $endTime = null;
-        $scheduleBlocks = [];
+        $buildScheduleBlocks = function ($items) use ($today) {
+            $blocks = [];
 
-        foreach ($schedules as $item) {
-            $itemStartTime = Carbon::parse($today . ' ' . $item->start_time);
-            $itemEndTime = Carbon::parse($today . ' ' . $item->end_time);
-            $lastBlockIndex = array_key_last($scheduleBlocks);
+            foreach ($items as $item) {
+                $itemStartTime = Carbon::parse($today . ' ' . $item->start_time);
+                $itemEndTime = Carbon::parse($today . ' ' . $item->end_time);
+                $lastBlockIndex = array_key_last($blocks);
 
-            if (
-                $lastBlockIndex !== null
-                && (int) $scheduleBlocks[$lastBlockIndex]['schedule']->subject_id === (int) $item->subject_id
-                && $itemStartTime->lte($scheduleBlocks[$lastBlockIndex]['end_time'])
-            ) {
-                if ($itemEndTime->gt($scheduleBlocks[$lastBlockIndex]['end_time'])) {
-                    $scheduleBlocks[$lastBlockIndex]['end_time'] = $itemEndTime;
+                if (
+                    $lastBlockIndex !== null
+                    && (int) $blocks[$lastBlockIndex]['schedule']->class_id === (int) $item->class_id
+                    && (int) $blocks[$lastBlockIndex]['schedule']->subject_id === (int) $item->subject_id
+                    && $itemStartTime->lte($blocks[$lastBlockIndex]['end_time'])
+                ) {
+                    if ($itemEndTime->gt($blocks[$lastBlockIndex]['end_time'])) {
+                        $blocks[$lastBlockIndex]['end_time'] = $itemEndTime;
+                    }
+                    continue;
                 }
-                continue;
+
+                $blocks[] = [
+                    'schedule' => $item,
+                    'start_time' => $itemStartTime,
+                    'end_time' => $itemEndTime,
+                ];
             }
 
-            $scheduleBlocks[] = [
-                'schedule' => $item,
-                'start_time' => $itemStartTime,
-                'end_time' => $itemEndTime,
-            ];
-        }
+            return $blocks;
+        };
 
-        foreach ($scheduleBlocks as $block) {
-            $blockStartTime = $block['start_time']->copy()->subMinutes($toleranceMinutes);
+        $scheduleBlocks = $buildScheduleBlocks($teacherSchedulesToday);
+        $scannedScheduleBlocks = collect($scheduleBlocks)
+            ->where(fn($block) => (int) $block['schedule']->class_id === (int) $classRoom->id)
+            ->values()
+            ->all();
 
-            if ($now->gte($blockStartTime) && $now->lt($block['end_time'])) {
-                $schedule = $block['schedule'];
-                $endTime = $block['end_time'];
-                break;
+        $findCurrentBlock = function (array $blocks) use ($now, $toleranceMinutes) {
+            foreach ($blocks as $block) {
+                $blockStartTime = $block['start_time']->copy()->subMinutes($toleranceMinutes);
+
+                if ($now->gte($blockStartTime) && $now->lt($block['end_time'])) {
+                    return $block;
+                }
             }
+
+            return null;
+        };
+
+        $currentBlock = $findCurrentBlock($scannedScheduleBlocks);
+        $currentOtherBlock = collect($scheduleBlocks)
+            ->filter(fn($block) => (int) $block['schedule']->class_id !== (int) $classRoom->id)
+            ->first(fn($block) => $findCurrentBlock([$block]) !== null);
+
+        $formatClassReminder = function (array $block) {
+            $schedule = $block['schedule'];
+            $className = $schedule->classRoom->name ?? $schedule->classRoom->room ?? 'kelas lain';
+
+            return $className . ' (' . $block['start_time']->format('H:i') . '-' . $block['end_time']->format('H:i') . ')';
+        };
+
+        if ($currentOtherBlock && !$currentBlock) {
+            return redirect()
+                ->route('teacher.scan')
+                ->with(
+                    'error',
+                    'Jadwal di kelas yang dipindai sudah tidak berlangsung. Silakan scan QR kelas '
+                    . $formatClassReminder($currentOtherBlock) . '.'
+                );
         }
+
+        $schedule = $currentBlock['schedule'] ?? null;
+        $endTime = $currentBlock['end_time'] ?? null;
 
         if (!$schedule) {
-            $firstUpcoming = collect($scheduleBlocks)
+            $firstUpcoming = collect($scannedScheduleBlocks)
                 ->map(fn($block) => $block['start_time'])
                 ->filter(fn($time) => $now->lt($time))
                 ->sort()
                 ->first();
 
             if ($firstUpcoming) {
-                return back()->with(
+                return redirect()
+                    ->route('teacher.scan')
+                    ->with(
                     'error',
                     'Session belum bisa dimulai. Jadwal terdekat jam ' . $firstUpcoming->format('H:i') . '.'
-                );
+                    );
             }
 
-            return back()->with(
-                'error',
-                'Jadwal Anda untuk kelas ini hari ini sudah selesai.'
-            );
+            return redirect()
+                ->route('teacher.scan')
+                ->with('error', 'Jadwal Anda untuk kelas ini hari ini sudah selesai.');
         }
 
 
@@ -177,18 +220,30 @@ class TeacherScanController extends Controller
         if ($existingSession) {
             // Jika sesi sudah selesai / disubmit, tolak scan berulang
             if (in_array($existingSession->status, ['completed', 'finished'])) {
+                $message = 'Sesi pembelajaran untuk jadwal ini sudah selesai dan telah disubmit hari ini. Presensi mengajar tidak dapat dicatat berulang.';
+
+                if ($currentOtherBlock) {
+                    $message .= ' Silakan scan QR ' . $formatClassReminder($currentOtherBlock) . '.';
+                }
+
                 return redirect()
-                    ->route('teacher.dashboard')
-                    ->with('error', 'Sesi pembelajaran untuk jadwal ini sudah selesai dan telah disubmit hari ini. Presensi mengajar tidak dapat dicatat berulang.');
+                    ->route('teacher.scan')
+                    ->with('error', $message);
             }
 
             // Jika sesi masih berstatus ongoing
             if ($existingSession->status === 'ongoing') {
                 // Periksa apakah waktu expired sesi sudah terlewati
                 if ($existingSession->expires_at && now()->gte($existingSession->expires_at)) {
+                    $message = 'Waktu sesi pembelajaran untuk jadwal ini sudah berakhir.';
+
+                    if ($currentOtherBlock) {
+                        $message .= ' Silakan scan QR ' . $formatClassReminder($currentOtherBlock) . '.';
+                    }
+
                     return redirect()
-                        ->route('teacher.dashboard')
-                        ->with('error', 'Waktu sesi pembelajaran untuk jadwal ini sudah berakhir.');
+                        ->route('teacher.scan')
+                        ->with('error', $message);
                 }
 
                 // Sesi masih aktif, arahkan ke halaman sesi tanpa membuat sesi baru
@@ -232,7 +287,7 @@ class TeacherScanController extends Controller
         // Jika sesi yang diperoleh ternyata sudah completed (dari race request)
         if (in_array($classSession->status, ['completed', 'finished'])) {
             return redirect()
-                ->route('teacher.dashboard')
+                ->route('teacher.scan')
                 ->with('error', 'Sesi pembelajaran untuk jadwal ini sudah selesai dan telah disubmit hari ini.');
         }
 

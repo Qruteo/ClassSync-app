@@ -103,7 +103,7 @@
                 href="{{ route('teacher.sessions') }}"
                 class="sidebar-link {{ request()->routeIs('teacher.sessions', 'teacher.session') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
                 <span class="text-xl">📚</span>
-                <span>My Sessions</span>
+                <span>Sesi Mengajar</span>
             </a>
 
             <!-- ATTENDANCE -->
@@ -111,7 +111,7 @@
                 href="{{ route('teacher.attendance') }}"
                 class="sidebar-link {{ request()->routeIs('teacher.attendance') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
                 <span class="text-xl">🕘</span>
-                <span>My Attendance</span>
+                <span>Kehadiran</span>
             </a>
 
             <!-- SCHEDULE -->
@@ -119,7 +119,7 @@
                 href="{{ route('teacher.schedule') }}"
                 class="sidebar-link {{ request()->routeIs('teacher.schedule') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
                 <span class="text-xl">📅</span>
-                <span>Schedule</span>
+                <span>Jadwal</span>
             </a>
 
             <!-- PROFILE -->
@@ -127,7 +127,7 @@
                 href="{{ route('teacher.profile') }}"
                 class="sidebar-link {{ request()->routeIs('teacher.profile') ? 'active' : '' }} flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold">
                 <span class="text-xl">👤</span>
-                <span>Profile</span>
+                <span>Profil</span>
             </a>
 
         </nav>

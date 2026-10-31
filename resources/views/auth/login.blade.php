@@ -166,13 +166,12 @@
         }
 
         .role-box:hover {
-            border-color: #2864df;
-            background: #f8fbff;
+            background: #f1f5f9;
         }
 
         .role-option input:checked + .role-box {
             border: 2px solid #2864df;
-            background: #5170ff;
+            background: linear-gradient(135deg, #2563eb, #315bea);
         }
 
         .role-icon {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Carbon\Carbon;
 use App\Models\ClassRoom;
 use App\Models\ClassSession;
 use App\Models\Schedule;
@@ -40,6 +41,13 @@ class AdminExportController extends Controller
         });
 
         $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $missedTeacherRows = [];
+        $this->appendMissedTeacherRows(
+            $missedTeacherRows,
+            null,
+            null,
+            null
+        );
 
         // Statistik ringkas untuk ditampilkan di badge
         $counts = [
@@ -48,8 +56,8 @@ class AdminExportController extends Controller
             'kelas'          => ClassRoom::count(),
             'mata-pelajaran' => Subject::count(),
             'schedule'       => Schedule::where('is_active', true)->count(),
-            'absensi'        => ClassSession::count(), // Rekap absensi guru = jumlah sesi mengajar
-            'monitoring'     => ClassSession::count(),
+            'absensi'        => ClassSession::count() + count($missedTeacherRows),
+            'absensi-siswa'   => ClassSession::count(),
         ];
 
         return view('auth.admin.export.index', compact(
@@ -227,7 +235,7 @@ class AdminExportController extends Controller
             case 'absensi':
                 $headers = ['No', 'Tanggal', 'Hari', 'Jam Mulai (Jadwal)', 'Jam Selesai (Jadwal)', 'Jam Scan Masuk', 'Jam Selesai Aktual', 'Nama Guru', 'Kode Guru', 'Kelas', 'Ruangan', 'Mata Pelajaran', 'Status Sesi', 'Siswa Hadir', 'Total Siswa Absen', 'Materi', 'Catatan'];
                 $classId   = $request->input('class_id');
-                $status    = $request->input('status');
+                $status    = $request->input('status_absensi', 'all');
                 $startDate = $request->input('start_date');
                 $endDate   = $request->input('end_date');
 
@@ -244,23 +252,34 @@ class AdminExportController extends Controller
                 if ($endDate) {
                     $query->whereDate('session_date', '<=', $endDate);
                 }
-                if ($status && $status !== 'all') {
-                    $query->where('status', $status);
-                }
                 if ($classId && $classId !== 'all') {
                     $query->whereHas('schedule', function ($q) use ($classId) {
                         $q->where('class_id', $classId);
                     });
                 }
 
-                $sessions = $query->limit(5000)->get();
-                foreach ($sessions as $idx => $sess) {
+                $sessions = $query->get();
+                foreach ($sessions as $sess) {
                     $schedule   = $sess->schedule;
+                    $scheduleStart = $schedule && $sess->session_date
+                        ? Carbon::parse($sess->session_date->format('Y-m-d') . ' ' . $schedule->start_time)
+                        : null;
+                    $actualStart = $sess->start_time && $sess->session_date
+                        ? Carbon::parse($sess->session_date->format('Y-m-d') . ' ' . Carbon::parse($sess->start_time)->format('H:i:s'))
+                        : null;
+                    $isLate = $scheduleStart && $actualStart
+                        && $actualStart->greaterThan($scheduleStart->copy()->addMinutes(15));
+                    $sessionStatus = $isLate ? 'terlambat' : ($sess->status === 'ongoing' ? 'ongoing' : 'completed');
+
+                    if ($status === 'missed' || ($status && $status !== 'all' && $sessionStatus !== $status)) {
+                        continue;
+                    }
+
                     $hadirCount = $sess->attendances->where('status', 'hadir')->count();
                     $totalAbsen = $sess->attendances->count();
 
                     $data[] = [
-                        $idx + 1,
+                        count($data) + 1,
                         $sess->session_date ? $sess->session_date->format('Y-m-d') : '-',
                         $schedule?->day ?? '-',
                         $schedule?->start_time ?? '-',
@@ -272,19 +291,28 @@ class AdminExportController extends Controller
                         $schedule?->classRoom?->name ?? '-',
                         $schedule?->classRoom?->room ?? '-',
                         $schedule?->subject?->name ?? '-',
-                        strtoupper($sess->status ?? '-'),
+                        strtoupper($sessionStatus),
                         $hadirCount,
                         $totalAbsen,
                         $sess->material ?? '-',
                         $sess->notes ?? '-',
                     ];
                 }
+
+                if (!$status || in_array($status, ['all', 'missed'], true)) {
+                    $this->appendMissedTeacherRows(
+                        $data,
+                        $classId,
+                        $startDate,
+                        $endDate
+                    );
+                }
                 break;
 
             case 'monitoring':
                 $headers = ['No', 'Tanggal Sesi', 'Jam Mulai', 'Jam Selesai', 'Nama Guru', 'Kode Guru', 'Kelas', 'Mata Pelajaran', 'Status Sesi', 'Siswa Hadir', 'Materi', 'Catatan'];
                 $classId = $request->input('class_id');
-                $status = $request->input('status');
+                $status = $request->input('status_monitoring', 'all');
                 $startDate = $request->input('start_date');
                 $endDate = $request->input('end_date');
 
@@ -331,9 +359,172 @@ class AdminExportController extends Controller
                     ];
                 }
                 break;
+
+            case 'absensi-siswa':
+                $headers = ['No', 'Tanggal', 'Kelas', 'Ruangan', 'Mata Pelajaran', 'Nama Guru', 'Nama Siswa', 'NIS', 'Status', 'Waktu Presensi', 'Catatan'];
+                $classId = $request->input('class_id');
+                $statusFilter = $request->input('student_status');
+                $startDate = $request->input('start_date');
+                $endDate = $request->input('end_date');
+
+                $query = ClassSession::with([
+                    'schedule.classRoom.students',
+                    'schedule.subject',
+                    'teacher.user',
+                    'attendances',
+                ])->orderByDesc('session_date')->orderByDesc('start_time');
+
+                if ($startDate) {
+                    $query->whereDate('session_date', '>=', $startDate);
+                }
+                if ($endDate) {
+                    $query->whereDate('session_date', '<=', $endDate);
+                }
+                if ($classId && $classId !== 'all') {
+                    $query->whereHas('schedule', fn ($q) => $q->where('class_id', $classId));
+                }
+
+                $rowNumber = 1;
+                foreach ($query->limit(5000)->get() as $session) {
+                    $schedule = $session->schedule;
+                    $attendanceMap = $session->attendances->keyBy('student_id');
+
+                    foreach ($schedule?->classRoom?->students ?? collect() as $student) {
+                        $attendance = $attendanceMap->get($student->id);
+                        $status = match ($attendance?->status) {
+                            'present', 'hadir', null => 'hadir',
+                            'late', 'terlambat' => 'terlambat',
+                            'sakit' => 'sakit',
+                            'izin' => 'izin',
+                            'absent', 'alfa' => 'alfa',
+                            default => 'hadir',
+                        };
+
+                        if ($statusFilter && $statusFilter !== 'all' && $status !== $statusFilter) {
+                            continue;
+                        }
+
+                        $data[] = [
+                            $rowNumber++,
+                            $session->session_date?->format('Y-m-d') ?? '-',
+                            $schedule?->classRoom?->name ?? '-',
+                            $schedule?->classRoom?->room ?? '-',
+                            $schedule?->subject?->name ?? '-',
+                            $session->teacher?->user?->name ?? '-',
+                            $student->name ?? '-',
+                            $student->nis ?? '-',
+                            ucfirst($status),
+                            $attendance?->attendance_time?->format('H:i:s') ?? '-',
+                            $attendance?->notes ?? '-',
+                        ];
+                    }
+                }
+                break;
         }
 
         return [$headers, $data];
+    }
+
+    /**
+     * Tambahkan kejadian jadwal yang sudah berakhir tanpa sesi mengajar.
+     */
+    private function appendMissedTeacherRows(
+        array &$data,
+        ?string $classId,
+        ?string $startDate,
+        ?string $endDate
+    ): void {
+        $dayMap = [
+            'Sunday' => 'Minggu',
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
+        ];
+        $today = now()->startOfDay();
+        $from = $startDate
+            ? \Carbon\Carbon::parse($startDate)->startOfDay()
+            : Schedule::min('created_at');
+        $from = $from ? \Carbon\Carbon::parse($from)->startOfDay() : $today->copy();
+        $to = $endDate
+            ? \Carbon\Carbon::parse($endDate)->endOfDay()
+            : $today->copy()->endOfDay();
+        $to = $to->greaterThan($today->copy()->endOfDay())
+            ? $today->copy()->endOfDay()
+            : $to;
+
+        if ($from->greaterThan($to)) {
+            return;
+        }
+
+        $schedules = Schedule::with(['classRoom', 'subject', 'teacher.user'])
+            ->when($classId && $classId !== 'all', function ($query) use ($classId) {
+                $query->where('class_id', $classId);
+            })
+            ->get();
+
+        $sessions = ClassSession::whereDate('session_date', '<=', $to->toDateString())
+            ->get(['schedule_id', 'session_date'])
+            ->mapWithKeys(function ($session) {
+                return [
+                    $session->schedule_id . '|' . $session->session_date->toDateString() => true,
+                ];
+            });
+
+        $missedRows = [];
+        foreach ($schedules as $schedule) {
+            $scheduleStart = $schedule->created_at
+                ? $schedule->created_at->copy()->startOfDay()
+                : $from->copy();
+            $periodStart = $from->greaterThan($scheduleStart) ? $from->copy() : $scheduleStart;
+
+            for ($date = $periodStart->copy(); $date->lte($to); $date->addDay()) {
+                $englishDay = $date->format('l');
+                $indonesianDay = $dayMap[$englishDay] ?? $englishDay;
+                if ($schedule->day !== $englishDay && $schedule->day !== $indonesianDay) {
+                    continue;
+                }
+
+                $endAt = \Carbon\Carbon::parse($date->toDateString() . ' ' . $schedule->end_time);
+                $key = $schedule->id . '|' . $date->toDateString();
+                if ($endAt->greaterThan(now()) || $sessions->has($key)) {
+                    continue;
+                }
+
+                $missedRows[] = [
+                    $date->copy(),
+                    $schedule,
+                ];
+            }
+        }
+
+        usort($missedRows, function (array $left, array $right): int {
+            return $right[0]->timestamp <=> $left[0]->timestamp;
+        });
+
+        foreach ($missedRows as [$date, $schedule]) {
+            $data[] = [
+                count($data) + 1,
+                $date->format('Y-m-d'),
+                $schedule->day,
+                $schedule->start_time ?? '-',
+                $schedule->end_time ?? '-',
+                '-',
+                '-',
+                $schedule->teacher?->user?->name ?? '-',
+                $schedule->teacher?->teacher_code ?? '-',
+                $schedule->classRoom?->name ?? '-',
+                $schedule->classRoom?->room ?? '-',
+                $schedule->subject?->name ?? '-',
+                'TIDAK MASUK',
+                0,
+                0,
+                '-',
+                'Jadwal berakhir tanpa sesi mengajar.',
+            ];
+        }
     }
 
     /**

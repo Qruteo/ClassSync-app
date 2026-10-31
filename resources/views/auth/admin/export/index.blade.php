@@ -53,7 +53,7 @@
                     'mata-pelajaran' => ['label' => 'Mata Pelajaran',    'icon' => '📚',  'desc' => 'Nama Mata Pelajaran'],
                     'schedule'       => ['label' => 'Jadwal Pelajaran',  'icon' => '🗓️', 'desc' => 'Hari, Jam, Kelas, Guru'],
                     'absensi'        => ['label' => 'Rekap Absensi Guru','icon' => '📊',  'desc' => 'Sesi Mengajar & Kehadiran'],
-                    'monitoring'     => ['label' => 'Monitoring Sesi',   'icon' => '📡',  'desc' => 'Sesi Mengajar Guru'],
+                    'absensi-siswa'  => ['label' => 'Absensi Siswa',     'icon' => '🧑‍🎓',  'desc' => 'Hadir, Terlambat, Sakit, Izin, Alfa'],
                 ];
             @endphp
 
@@ -88,7 +88,7 @@
             </h3>
 
             {{-- Filter: Kelas --}}
-            <div id="filter-kelas" class="{{ in_array($selectedType, ['siswa','schedule','absensi','monitoring']) ? 'block' : 'hidden' }} space-y-1.5">
+            <div id="filter-kelas" class="{{ in_array($selectedType, ['siswa','schedule','absensi','absensi-siswa']) ? 'block' : 'hidden' }} space-y-1.5">
                 <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wide">Filter Kelas</label>
                 <select name="class_id" id="input-class-id"
                         class="w-full max-w-xs bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -111,8 +111,8 @@
                 </select>
             </div>
 
-            {{-- Filter: Rentang Tanggal (Absensi & Monitoring) --}}
-            <div id="filter-tanggal" class="{{ in_array($selectedType, ['absensi','monitoring']) ? 'block' : 'hidden' }}">
+            {{-- Filter: Rentang Tanggal (Absensi Guru & Siswa) --}}
+            <div id="filter-tanggal" class="{{ in_array($selectedType, ['absensi','absensi-siswa']) ? 'block' : 'hidden' }}">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
                     <div class="space-y-1.5">
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wide">Dari Tanggal</label>
@@ -130,7 +130,19 @@
             {{-- Filter: Status Sesi (Absensi Guru) --}}
             <div id="filter-status-absensi" class="{{ $selectedType === 'absensi' ? 'block' : 'hidden' }} space-y-1.5">
                 <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wide">Filter Status Sesi</label>
-                <select name="status" id="input-status-absensi"
+                <select name="status_absensi" id="input-status-absensi"
+                        class="w-full max-w-xs bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="all">Semua Status</option>
+                    <option value="completed">✅ Selesai</option>
+                    <option value="terlambat">🟠 Terlambat</option>
+                    <option value="missed">🔴 Tidak Absen</option>
+                </select>
+            </div>
+
+            {{-- Filter: Status Sesi (Monitoring) --}}
+            <div id="filter-status-monitoring" class="{{ $selectedType === 'monitoring' ? 'block' : 'hidden' }} space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wide">Filter Status Sesi</label>
+                <select name="status_monitoring" id="input-status-monitoring"
                         class="w-full max-w-xs bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     <option value="all">Semua Status</option>
                     <option value="ongoing">🟢 Sedang Berjalan</option>
@@ -138,14 +150,16 @@
                 </select>
             </div>
 
-            {{-- Filter: Status Sesi (Monitoring) --}}
-            <div id="filter-status-monitoring" class="{{ $selectedType === 'monitoring' ? 'block' : 'hidden' }} space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wide">Filter Status Sesi</label>
-                <select name="status" id="input-status-monitoring"
+            <div id="filter-status-siswa" class="{{ $selectedType === 'absensi-siswa' ? 'block' : 'hidden' }} space-y-1.5">
+                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wide">Filter Status Kehadiran Siswa</label>
+                <select name="student_status" id="input-status-siswa"
                         class="w-full max-w-xs bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     <option value="all">Semua Status</option>
-                    <option value="ongoing">🟢 Sedang Berjalan</option>
-                    <option value="completed">✅ Selesai</option>
+                    <option value="hadir">Hadir</option>
+                    <option value="terlambat">Terlambat</option>
+                    <option value="sakit">Sakit</option>
+                    <option value="izin">Izin</option>
+                    <option value="alfa">Alfa</option>
                 </select>
             </div>
 
@@ -205,7 +219,7 @@
         'mata-pelajaran': ['No', 'Nama Mata Pelajaran', 'Jumlah Jadwal'],
         'schedule':       ['No', 'Hari', 'Jam Mulai', 'Jam Selesai', 'Kelas', 'Ruangan', 'Mata Pelajaran', 'Guru', 'Kode Guru'],
         'absensi':        ['No', 'Tanggal', 'Hari', 'Jam Mulai (Jadwal)', 'Jam Selesai (Jadwal)', 'Jam Scan Masuk', 'Jam Selesai Aktual', 'Nama Guru', 'Kode Guru', 'Kelas', 'Ruangan', 'Mata Pelajaran', 'Status Sesi', 'Siswa Hadir', 'Total Siswa Absen', 'Materi', 'Catatan'],
-        'monitoring':     ['No', 'Tanggal Sesi', 'Jam Mulai', 'Jam Selesai', 'Nama Guru', 'Kode Guru', 'Kelas', 'Mapel', 'Status Sesi', 'Siswa Hadir', 'Materi', 'Catatan'],
+        'absensi-siswa':  ['No', 'Tanggal', 'Kelas', 'Ruangan', 'Mata Pelajaran', 'Nama Guru', 'Nama Siswa', 'NIS', 'Status', 'Waktu Presensi', 'Catatan'],
     };
 
     const typeLabels = {
@@ -215,7 +229,7 @@
         'mata-pelajaran': 'Mata Pelajaran',
         'schedule':       'Jadwal Pelajaran',
         'absensi':        'Rekap Absensi Guru',
-        'monitoring':     'Monitoring Sesi',
+        'absensi-siswa':  'Absensi Siswa',
     };
 
     // Filter visibility rules per type
@@ -226,7 +240,7 @@
         'mata-pelajaran': { kelas: false, hari: false, tanggal: false, statusAbsensi: false, statusMonitoring: false },
         'schedule':       { kelas: true,  hari: true,  tanggal: false, statusAbsensi: false, statusMonitoring: false },
         'absensi':        { kelas: true,  hari: false, tanggal: true,  statusAbsensi: true,  statusMonitoring: false },
-        'monitoring':     { kelas: true,  hari: false, tanggal: true,  statusAbsensi: false, statusMonitoring: true  },
+        'absensi-siswa':  { kelas: true,  hari: false, tanggal: true,  statusAbsensi: false, statusMonitoring: false, statusSiswa: true },
     };
 
     let currentType = '{{ $selectedType }}';
@@ -264,6 +278,7 @@
         toggleEl('filter-tanggal',            rules.tanggal || false);
         toggleEl('filter-status-absensi',     rules.statusAbsensi || false);
         toggleEl('filter-status-monitoring',  rules.statusMonitoring || false);
+        toggleEl('filter-status-siswa',       rules.statusSiswa || false);
 
         updateKolomInfo(typeKey);
         updateButtonLabel();

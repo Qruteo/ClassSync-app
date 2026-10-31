@@ -71,7 +71,7 @@
             @if(session('error'))
 
                 <div
-                    class="mb-6 p-4 rounded-xl
+                    class="fixed top-20 right-6 z-50 max-w-md p-4 rounded-xl shadow-lg
                            bg-red-50 border border-red-200
                            text-red-700">
 
@@ -87,7 +87,7 @@
             @if(session('success'))
 
                 <div
-                    class="mb-6 p-4 rounded-xl
+                    class="fixed top-20 right-6 z-50 max-w-md p-4 rounded-xl shadow-lg
                            bg-green-50 border border-green-200
                            text-green-700">
 

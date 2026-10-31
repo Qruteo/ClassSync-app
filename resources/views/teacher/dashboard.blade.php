@@ -10,10 +10,10 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
         <div>
             <h1 class="text-3xl font-bold text-slate-900">
-                Good morning, {{ Auth::user()->name ?? 'Teacher' }} 👋
+                Apa kabar, {{ Auth::user()->name ?? 'Teacher' }} 👋
             </h1>
             <p class="mt-2 text-slate-500">
-                Welcome back to your teaching dashboard.
+                Selamat datang kembali di ClassSync.
             </p>
         </div>
 
@@ -24,7 +24,7 @@
                     {{ Auth::user()->name ?? 'Teacher' }}
                 </p>
                 <p class="text-sm text-slate-500">
-                    Teacher
+                    Guru
                 </p>
             </div>
             <div class="w-12 h-12 rounded-full bg-blue-600 text-white flex items-center justify-center text-lg font-bold">
@@ -68,14 +68,14 @@
         <div class="mb-4 flex items-center justify-between">
             <div>
                 <h2 class="text-xl font-bold text-slate-900">
-                    Today's Schedule
+                    Jadwal Hari ini
                 </h2>
                 <p class="text-sm text-slate-500">
-                    Your teaching schedule for today
+                    Jadwal mengajar Anda untuk hari ini ({{ \Carbon\Carbon::now()->format('l, d M Y') }})
                 </p>
             </div>
             <a href="{{ route('teacher.schedule') }}" class="text-sm font-semibold text-blue-600 hover:text-blue-700">
-                View Full Schedule →
+                Tampilkan semua jadwal →
             </a>
         </div>
 
@@ -89,7 +89,7 @@
                                 {{ \Carbon\Carbon::parse($sched->start_time)->format('H:i') }}
                             </p>
                             <p class="text-sm text-slate-500 font-medium">
-                                Start
+                                Mulai
                             </p>
                         </div>
 
@@ -104,7 +104,7 @@
                                 {{ $sched->subject?->name ?? 'Mata Pelajaran' }}
                             </p>
                             <p class="text-sm text-slate-400 mt-1">
-                                📍 Room: {{ $sched->classRoom?->room ?? $sched->classRoom?->name ?? '-' }}
+                                📍 Ruang: {{ $sched->classRoom?->room ?? $sched->classRoom?->name ?? '-' }}
                             </p>
                             <p class="text-sm text-slate-400">
                                 🕘 {{ \Carbon\Carbon::parse($sched->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($sched->end_time)->format('H:i') }}
@@ -145,13 +145,13 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm text-slate-500">
-                        Total Sessions
+                        Jumlah sesi mengajar
                     </p>
                     <p class="text-3xl font-bold text-slate-900 mt-2">
                         {{ $totalSessionsCount }}
                     </p>
                     <p class="text-sm text-slate-400 mt-1">
-                        All Created Sessions
+                        Jumlah sesi mengajar yang telah dibuat
                     </p>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-2xl">
@@ -165,13 +165,13 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm text-slate-500">
-                        Session Completed
+                        Sesi yang telah selesai
                     </p>
                     <p class="text-3xl font-bold text-slate-900 mt-2">
                         {{ $completedSessionsCount }}
                     </p>
                     <p class="text-sm text-green-600 mt-1">
-                        {{ $completionPercentage }}% Completion Rate
+                        {{ $completionPercentage }}% Tingkat penyelesaian sesi mengajar
                     </p>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center text-2xl">
@@ -185,13 +185,13 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm text-slate-500">
-                        Total Students
+                        Jumlah siswa yang diajar
                     </p>
                     <p class="text-3xl font-bold text-slate-900 mt-2">
                         {{ $totalStudentsCount }}
                     </p>
                     <p class="text-sm text-slate-400 mt-1">
-                        Across Assigned Classes
+                        Jumlah siswa unik yang telah mengikuti sesi mengajar Anda
                     </p>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center text-2xl">
@@ -205,13 +205,13 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm text-slate-500">
-                        Upcoming Classes
+                        Jadwal yang akan datang
                     </p>
                     <p class="text-3xl font-bold text-slate-900 mt-2">
                         {{ $upcomingClassesCount }}
                     </p>
                     <p class="text-sm text-slate-400 mt-1">
-                        Scheduled Today
+                        Jadwal sesi mengajar hari ini
                     </p>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-purple-50 flex items-center justify-center text-2xl">
@@ -230,15 +230,15 @@
         <div class="p-6 border-b border-slate-200 flex items-center justify-between">
             <div>
                 <h2 class="text-xl font-bold text-slate-900">
-                    Recent Sessions
+                    Sesi Terbaru
                 </h2>
                 <p class="text-sm text-slate-500 mt-1">
-                    Your recently recorded teaching sessions
+                    Sesi mengajar terbaru yang telah dicatat
                 </p>
             </div>
 
             <a href="{{ route('teacher.sessions') }}" class="text-blue-600 hover:text-blue-700 font-semibold text-sm">
-                View All →
+                Tampilkan semua →
             </a>
         </div>
 
@@ -268,11 +268,11 @@
                     <div>
                         @if($session->status === 'completed' || $session->status === 'finished')
                             <span class="inline-flex items-center justify-center px-4 py-2 rounded-full bg-green-50 text-green-600 text-sm font-semibold">
-                                Completed
+                                Selesai
                             </span>
                         @else
                             <span class="inline-flex items-center justify-center px-4 py-2 rounded-full bg-blue-50 text-blue-600 text-sm font-semibold">
-                                Ongoing
+                                Sedang Berlangsung
                             </span>
                         @endif
                     </div>

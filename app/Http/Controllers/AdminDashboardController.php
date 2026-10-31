@@ -62,12 +62,21 @@ class AdminDashboardController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function siswa()
+    public function siswa(Request $request)
     {
         $this->checkAdmin();
 
+        $search = trim($request->query('search', ''));
         $students = User::whereRaw("LOWER(role) = 'siswa'")
             ->with('classes')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('nis', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('classes', fn ($classQuery) => $classQuery->where('name', 'like', "%{$search}%"));
+                });
+            })
             ->latest()
             ->get();
 
@@ -75,7 +84,7 @@ class AdminDashboardController extends Controller
 
         return view(
             'auth.admin.siswa.index',
-            compact('students', 'classes')
+            compact('students', 'classes', 'search')
         );
     }
     public function siswaCreate()
@@ -260,19 +269,30 @@ public function siswaBulkDestroy(Request $request)
     |--------------------------------------------------------------------------
     */
 
-    public function guru()
+    public function guru(Request $request)
     {
         $this->checkAdmin();
 
+        $search = trim($request->query('search', ''));
         $teachers = User::whereRaw("LOWER(role) = 'guru'")
             ->with('teacher.codeSubjects.subject')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('teacher.codeSubjects', function ($codeQuery) use ($search): void {
+                            $codeQuery->where('code', 'like', "%{$search}%")
+                                ->orWhereHas('subject', fn ($subjectQuery) => $subjectQuery->where('name', 'like', "%{$search}%"));
+                        });
+                });
+            })
             ->latest()
             ->get();
 
         // Dibutuhkan oleh halaman Data Guru
         return view(
             'auth.admin.guru.index',
-            compact('teachers')
+            compact('teachers', 'search')
         );
     }
 
@@ -466,18 +486,26 @@ public function siswaBulkDestroy(Request $request)
     |--------------------------------------------------------------------------
     */
 
-    public function kelas()
+    public function kelas(Request $request)
     {
         $this->checkAdmin();
 
+        $search = trim($request->query('search', ''));
         $classes = ClassRoom::withCount('students')
             ->withCount(['schedules as schedules_count' => fn ($query) => $query->where('is_active', true)])
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('room', 'like', "%{$search}%")
+                        ->orWhere('qr_token', 'like', "%{$search}%");
+                });
+            })
             ->orderBy('name')
             ->get();
 
         return view(
             'auth.admin.kelas.index',
-            compact('classes')
+            compact('classes', 'search')
         );
     }
 
@@ -654,15 +682,21 @@ public function siswaBulkDestroy(Request $request)
 |--------------------------------------------------------------------------
 */
 
-public function mataPelajaran()
+public function mataPelajaran(Request $request)
 {
     $this->checkAdmin();
 
-    $subjects = Subject::orderBy('name')->get();
+    $search = trim($request->query('search', ''));
+    $subjects = Subject::when($search !== '', function ($query) use ($search): void {
+        $query->where(function ($query) use ($search): void {
+            $query->where('name', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%");
+        });
+    })->orderBy('name')->get();
 
     return view(
         'auth.admin.mata-pelajaran.index',
-        compact('subjects')
+        compact('subjects', 'search')
     );
 }
 
@@ -684,10 +718,18 @@ public function mataPelajaranStore(Request $request)
             'max:255',
             'unique:subjects,name',
         ],
+        'code' => [
+            'required',
+            'string',
+            'max:50',
+            'alpha_dash',
+            'unique:subjects,code',
+        ],
     ]);
 
     Subject::create([
         'name' => $validated['name'],
+        'code' => strtoupper($validated['code']),
     ]);
 
     return redirect()
@@ -718,10 +760,18 @@ public function mataPelajaranUpdate(
             'max:255',
             'unique:subjects,name,' . $subject->id,
         ],
+        'code' => [
+            'required',
+            'string',
+            'max:50',
+            'alpha_dash',
+            'unique:subjects,code,' . $subject->id,
+        ],
     ]);
 
     $subject->update([
         'name' => $validated['name'],
+        'code' => strtoupper($validated['code']),
     ]);
 
     return redirect()
@@ -760,16 +810,49 @@ public function mataPelajaranBulkDestroy(Request $request)
 |--------------------------------------------------------------------------
 */
 
-public function jadwal()
+public function jadwal(Request $request)
 {
     $this->checkAdmin();
 
-    $schedules = Schedule::with([
+    $filters = $request->validate([
+        'search' => ['nullable', 'string', 'max:100'],
+        'day' => ['nullable', 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu'],
+        'class_id' => ['nullable', 'integer', 'exists:classes,id'],
+        'teacher_id' => ['nullable', 'integer', 'exists:teachers,id'],
+        'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
+    ]);
+
+    $schedulesQuery = Schedule::with([
         'teacher.user',
+        'teacher.codeSubjects',
         'classRoom',
         'subject',
     ])
         ->where('is_active', true)
+        ->when($filters['search'] ?? null, function ($query, $search) {
+            $search = '%' . $search . '%';
+            $query->where(function ($query) use ($search) {
+                $query->whereHas('classRoom', function ($query) use ($search) {
+                    $query->where('name', 'like', $search)
+                        ->orWhere('room', 'like', $search);
+                })->orWhereHas('subject', function ($query) use ($search) {
+                    $query->where('name', 'like', $search)
+                        ->orWhere('code', 'like', $search);
+                })->orWhereHas('teacher.user', function ($query) use ($search) {
+                    $query->where('name', 'like', $search);
+                })->orWhereHas('teacher', function ($query) use ($search) {
+                    $query->where('teacher_code', 'like', $search);
+                })->orWhereHas('teacher.codeSubjects', function ($query) use ($search) {
+                    $query->where('code', 'like', $search);
+                });
+            });
+        })
+        ->when($filters['day'] ?? null, fn ($query, $day) => $query->where('day', $day))
+        ->when($filters['class_id'] ?? null, fn ($query, $classId) => $query->where('class_id', $classId))
+        ->when($filters['teacher_id'] ?? null, fn ($query, $teacherId) => $query->where('teacher_id', $teacherId))
+        ->when($filters['subject_id'] ?? null, fn ($query, $subjectId) => $query->where('subject_id', $subjectId));
+
+    $schedules = $schedulesQuery
         ->orderByRaw("
             CASE day
                 WHEN 'Senin' THEN 1
@@ -785,9 +868,13 @@ public function jadwal()
         ->orderBy('start_time')
         ->get();
 
+    $filterClasses = ClassRoom::orderBy('name')->get();
+    $filterTeachers = Teacher::with('user')->get()->sortBy(fn ($teacher) => strtolower($teacher->user?->name ?? ''));
+    $filterSubjects = Subject::orderBy('name')->get();
+
     return view(
         'auth.admin.jadwal.index',
-        compact('schedules')
+        compact('schedules', 'filterClasses', 'filterTeachers', 'filterSubjects', 'filters')
     );
 }
 
@@ -1092,6 +1179,7 @@ public function jadwalBulkDestroy(Request $request)
                 if ($filterStatus !== 'all') {
                     $allowedStatuses = match ($filterStatus) {
                         'hadir' => ['hadir', 'present'],
+                        'terlambat' => ['terlambat', 'late'],
                         'alfa' => ['alfa', 'absent'],
                         default => [$filterStatus],
                     };
@@ -1125,7 +1213,7 @@ public function jadwalBulkDestroy(Request $request)
                         'izin' => 'Izin',
                         'sakit' => 'Sakit',
                         'alfa' => $attendance ? 'Alfa' : 'Belum Absen',
-                        'late' => 'Terlambat',
+                        'terlambat', 'late' => 'Terlambat',
                         default => ucfirst($status),
                     },
                     'notes' => $attendance?->notes ?? '-',
@@ -1135,7 +1223,7 @@ public function jadwalBulkDestroy(Request $request)
         }
 
         $statusCounts = $rows->groupBy(function ($row) {
-            return in_array($row['status'], ['hadir', 'present']) ? 'hadir' : (in_array($row['status'], ['alfa', 'absent']) ? 'alfa' : $row['status']);
+            return in_array($row['status'], ['hadir', 'present']) ? 'hadir' : (in_array($row['status'], ['alfa', 'absent']) ? 'alfa' : (in_array($row['status'], ['terlambat', 'late']) ? 'terlambat' : $row['status']));
         });
 
         return response()->json([
@@ -1144,6 +1232,7 @@ public function jadwalBulkDestroy(Request $request)
             'kpi' => [
                 'total' => $rows->count(),
                 'hadir' => $statusCounts->get('hadir', collect())->count(),
+                'terlambat' => $statusCounts->get('terlambat', collect())->count(),
                 'izin' => $statusCounts->get('izin', collect())->count(),
                 'sakit' => $statusCounts->get('sakit', collect())->count(),
                 'alfa' => $statusCounts->get('alfa', collect())->count(),
@@ -1408,19 +1497,37 @@ public function jadwalBulkDestroy(Request $request)
             ->limit(100)
             ->get();
 
-        // 2. Ambil Jadwal Hari Ini (Untuk mendeteksi guru yang belum hadir / menunggu / terlambat)
-        $includeTodaySchedules = $filterDate
-            ? $filterDate === $today
-            : ($filterDay === 'all' || $filterDay === 'today' || $filterDay === $todayIndo);
+        // 2. Ambil jadwal yang belum membuka sesi untuk mendeteksi guru yang belum hadir.
+        // Jika tanggal dipilih, jadwal pada tanggal tersebut juga harus ditampilkan
+        // meskipun tanggalnya sudah lewat.
+        $scheduleDate = $filterDate;
+        $scheduleDay = $todayIndo;
+        $scheduleDayEnglish = $now->format('l');
+        $scheduleComparisonTime = $now;
+
+        if ($filterDate) {
+            $scheduleDayEnglish = Carbon::parse($filterDate)->format('l');
+            $scheduleDay = $dayMap[$scheduleDayEnglish] ?? $scheduleDayEnglish;
+            $scheduleComparisonTime = match (true) {
+                $filterDate < $today => Carbon::parse($filterDate . ' 23:59:59'),
+                $filterDate > $today => Carbon::parse($filterDate . ' 00:00:00'),
+                default => $now,
+            };
+        } elseif ($filterDay === 'all' || $filterDay === 'today' || $filterDay === $todayIndo) {
+            $scheduleDate = $today;
+        }
+
+        $includeScheduleRows = $scheduleDate !== null;
         $todaySchedules = collect();
 
-        if ($includeTodaySchedules) {
+        if ($includeScheduleRows) {
             $schedQuery = Schedule::with([
                 'classRoom',
                 'subject',
                 'teacher.user',
-            ])->where('is_active', true)->where(function ($q) use ($todayIndo) {
-                $q->where('day', $todayIndo)->orWhere('day', now()->format('l'));
+            ])->where('is_active', true)->where(function ($q) use ($scheduleDay, $scheduleDayEnglish) {
+                $q->where('day', $scheduleDay)
+                    ->orWhere('day', $scheduleDayEnglish);
             });
 
             if ($filterClassId !== 'all') {
@@ -1441,8 +1548,9 @@ public function jadwalBulkDestroy(Request $request)
         }
 
         // Mapping ID sesi hari ini
-        $todaySessionScheduleIds = $sessions->filter(function ($s) use ($today) {
-            return Carbon::parse($s->session_date)->toDateString() === $today;
+        $scheduleSessionIds = $sessions->filter(function ($s) use ($scheduleDate) {
+            return $scheduleDate !== null
+                && Carbon::parse($s->session_date)->toDateString() === $scheduleDate;
         })->pluck('schedule_id')->toArray();
 
         $rows = [];
@@ -1549,52 +1657,56 @@ public function jadwalBulkDestroy(Request $request)
             ];
         }
 
-        // Format baris dari Jadwal Hari Ini yang BELUM dibuka / BELUM absen
-        if ($includeTodaySchedules) {
-            $kpi['total_today'] = $todaySchedules->count();
+        // Format baris dari jadwal yang BELUM dibuka / BELUM absen
+        if ($includeScheduleRows) {
+            $kpi['total_today'] = $scheduleDate === $today
+                ? $todaySchedules->count()
+                : $kpi['total_today'];
 
             foreach ($todaySchedules as $sched) {
-                // Jika sudah ada sesi hari ini, abaikan karena sudah masuk di atas
-                if (in_array($sched->id, $todaySessionScheduleIds)) {
+                // Jika sudah ada sesi pada tanggal yang dipilih, abaikan karena sudah masuk di atas
+                if (in_array($sched->id, $scheduleSessionIds)) {
                     continue;
                 }
 
-                $schedStart = Carbon::parse($today . ' ' . $sched->start_time);
-                $schedEnd = Carbon::parse($today . ' ' . $sched->end_time);
+                $schedStart = Carbon::parse($scheduleDate . ' ' . $sched->start_time);
+                $schedEnd = Carbon::parse($scheduleDate . ' ' . $sched->end_time);
 
                 $statusKey = 'waiting';
                 $statusLabel = 'Menunggu Jam Masuk';
                 $statusBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
                 $isLive = false;
 
-                if ($now->greaterThan($schedEnd)) {
+                if ($scheduleComparisonTime->greaterThan($schedEnd)) {
                     // Waktu jadwal sudah lewat dan guru tidak membuka sesi
                     $statusKey = 'missed';
                     $statusLabel = 'Tidak Absen Sama Sekali';
                     $statusBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
-                    $kpi['missed']++;
-                } elseif ($now->greaterThanOrEqualTo($schedStart->copy()->subMinutes(15))) {
+                    if ($scheduleDate === $today) {
+                        $kpi['missed']++;
+                    }
+                } elseif ($scheduleComparisonTime->greaterThanOrEqualTo($schedStart->copy()->subMinutes(15))) {
                     // Waktu sudah masuk (atau dalam toleransi), tapi belum scan
                     $statusKey = 'pending';
-                    $statusLabel = $now->greaterThan($schedStart->copy()->addMinutes(15))
+                    $statusLabel = $scheduleComparisonTime->greaterThan($schedStart->copy()->addMinutes(15))
                         ? 'Tidak Absen Sama Sekali'
                         : 'Belum Absen';
                     $statusBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
                     $isLive = true;
-                    if ($now->greaterThan($schedStart->copy()->addMinutes(15))) {
+                    if ($scheduleDate === $today && $scheduleComparisonTime->greaterThan($schedStart->copy()->addMinutes(15))) {
                         $kpi['missed']++;
                     }
                 }
 
                 $rows[] = [
-                    'id' => 'sched_' . $sched->id . '_' . $today,
+                    'id' => 'sched_' . $sched->id . '_' . $scheduleDate,
                     'session_id' => null,
-                    'type' => 'realtime',
-                    'is_today' => true,
+                    'type' => $scheduleDate === $today ? 'realtime' : 'historical',
+                    'is_today' => $scheduleDate === $today,
                     'is_live' => $isLive,
-                    'date' => $today,
-                    'date_formatted' => Carbon::parse($today)->format('d/m/Y'),
-                    'day' => $todayIndo,
+                    'date' => $scheduleDate,
+                    'date_formatted' => Carbon::parse($scheduleDate)->format('d/m/Y'),
+                    'day' => $scheduleDay,
                     'teacher_name' => $sched->teacher?->user?->name ?? 'Guru',
                     'teacher_code' => $sched->teacher?->teacher_code ?? '-',
                     'class_name' => $sched->classRoom?->name ?? 'Kelas',
@@ -1604,7 +1716,7 @@ public function jadwalBulkDestroy(Request $request)
                     'actual_start' => '-',
                     'actual_end' => '-',
                     'duration_text' => '-',
-                    'is_late' => ($statusKey === 'missed' || ($statusKey === 'pending' && $now->greaterThan($schedStart->copy()->addMinutes(15)))),
+                    'is_late' => ($statusKey === 'missed' || ($statusKey === 'pending' && $scheduleComparisonTime->greaterThan($schedStart->copy()->addMinutes(15)))),
                     'status_key' => $statusKey,
                     'status_label' => $statusLabel,
                     'status_badge_class' => $statusBadgeClass,
