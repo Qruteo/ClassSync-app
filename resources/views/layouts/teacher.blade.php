@@ -79,7 +79,7 @@
                     onclick="toggleSidebar()"
                     aria-label="Tutup sidebar"
                     class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition">
-                    <span class="text-lg leading-none">&gt;&gt;</span>
+                    <span class="text-lg leading-none">&lt;&lt;</span>
                 </button>
                 <a href="{{ route('teacher.dashboard') }}" class="flex items-center">
                     <img
