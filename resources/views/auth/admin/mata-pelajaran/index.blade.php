@@ -132,13 +132,13 @@
 
                                     <form method="POST"
                                           action="{{ route('admin.mata-pelajaran.destroy', $subject) }}"
-                                          onsubmit="return confirm('Hapus mata pelajaran ini?')"
+                                          data-delete-summary="Mata Pelajaran: {{ $subject->name }} | Kode: {{ $subject->code ?? '-' }}"
                                           class="contents">
 
                                         @csrf
                                         @method('DELETE')
 
-                                        <button type="submit"
+                                        <button type="button" data-confirm-delete
                                                 class="inline-flex items-center gap-1.5 px-3 py-1.5
                                                        bg-red-600 hover:bg-red-700
                                                        text-white text-xs font-semibold
@@ -181,6 +181,22 @@
 
 @endsection
 
+<div id="delete-confirmation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6">
+        <h3 class="text-lg font-bold text-slate-900">Konfirmasi Hapus</h3><p class="mt-2 text-sm text-slate-600">Data berikut akan dihapus:</p>
+        <p id="delete-summary" class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-800"></p>
+        <div class="mt-5 flex justify-end gap-3"><button type="button" data-cancel-delete class="rounded-lg border px-4 py-2 text-sm">Batal</button><button type="button" data-submit-delete class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Ya, Hapus</button></div>
+    </div>
+</div>
+
+<div id="bulk-delete-confirmation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <h3 class="text-lg font-bold text-slate-900">Konfirmasi Hapus Terpilih</h3>
+        <p class="mt-2 text-sm text-slate-600">Sebanyak <strong id="bulk-delete-count">0</strong> mata pelajaran akan dihapus.</p>
+        <div class="mt-5 flex justify-end gap-3"><button type="button" id="cancel-bulk-delete" class="rounded-lg border px-4 py-2 text-sm">Batal</button><button type="button" id="confirm-bulk-delete" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Ya, Hapus</button></div>
+    </div>
+</div>
+
 <form id="bulk-delete-form" method="POST" action="{{ route('admin.mata-pelajaran.bulk-destroy') }}" class="hidden">
     @csrf
     <div id="bulk-delete-inputs"></div>
@@ -189,6 +205,12 @@
 @push('scripts')
 <script>
     function toggleAll(source) { document.querySelectorAll('.row-checkbox').forEach(checkbox => { checkbox.checked = source.checked; }); }
-    function submitBulkDelete(label) { const selected = [...document.querySelectorAll('.row-checkbox:checked')]; if (!selected.length) { alert('Pilih minimal satu data.'); return false; } if (!confirm(`Hapus ${selected.length} ${label} terpilih?`)) return false; document.getElementById('bulk-delete-inputs').innerHTML = selected.map(item => `<input type="hidden" name="selected_ids[]" value="${item.value}">`).join(''); return true; }
+    function submitBulkDelete(label) { const selected = [...document.querySelectorAll('.row-checkbox:checked')]; if (!selected.length) { alert('Pilih minimal satu data.'); return false; } document.getElementById('bulk-delete-inputs').innerHTML = selected.map(item => `<input type="hidden" name="selected_ids[]" value="${item.value}">`).join(''); document.getElementById('bulk-delete-count').textContent = selected.length; const modal = document.getElementById('bulk-delete-confirmation-modal'); modal.classList.remove('hidden'); modal.classList.add('flex'); return false; }
+    document.getElementById('cancel-bulk-delete').addEventListener('click', () => { const modal = document.getElementById('bulk-delete-confirmation-modal'); modal.classList.add('hidden'); modal.classList.remove('flex'); });
+    document.getElementById('confirm-bulk-delete').addEventListener('click', () => document.getElementById('bulk-delete-form').submit());
+    let deleteForm;
+    document.querySelectorAll('[data-confirm-delete]').forEach(button => button.addEventListener('click', () => { deleteForm = button.closest('form'); document.getElementById('delete-summary').textContent = deleteForm.dataset.deleteSummary; const modal = document.getElementById('delete-confirmation-modal'); modal.classList.remove('hidden'); modal.classList.add('flex'); }));
+    document.querySelector('[data-cancel-delete]').addEventListener('click', () => { const modal = document.getElementById('delete-confirmation-modal'); modal.classList.add('hidden'); modal.classList.remove('flex'); });
+    document.querySelector('[data-submit-delete]').addEventListener('click', () => deleteForm.submit());
 </script>
 @endpush

@@ -128,7 +128,7 @@
                                 </td>
 
                                 {{-- KELAS --}}
-                                <td class="px-6 py-4">
+                                <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="font-bold text-slate-800">
                                         {{ $session->schedule?->classRoom?->name ?? '-' }}
                                     </div>
@@ -163,7 +163,7 @@
                                 {{-- WAKTU SUBMIT --}}
                                 <td class="px-6 py-4">
                                     @if($session->end_time && $session->status === 'completed')
-                                        <span class="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg text-xs border border-emerald-200">
+                                        <span class="inline-block whitespace-nowrap font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg text-xs border border-emerald-200">
                                             {{ \Carbon\Carbon::parse($session->end_time)->format('H:i:s') }} WIB
                                         </span>
                                     @else
@@ -174,7 +174,7 @@
                                 </td>
 
                                 {{-- STATUS --}}
-                                <td class="px-6 py-4">
+                                <td class="px-6 py-4 whitespace-nowrap">
                                     @if($session->status === 'ongoing')
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -192,7 +192,7 @@
                                 </td>
 
                                 {{-- AKSI --}}
-                                <td class="px-6 py-4 text-right">
+                                <td class="px-6 py-4 text-right whitespace-nowrap">
                                     <a
                                         href="{{ route('teacher.session', ['classSession' => $session->id]) }}"
                                         class="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-bold text-xs bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition"

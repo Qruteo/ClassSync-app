@@ -81,6 +81,15 @@
 
             @endif
 
+            @if(session('info'))
+                <div
+                    class="fixed top-20 right-6 z-50 max-w-md p-4 rounded-xl shadow-lg
+                           bg-blue-50 border border-blue-200
+                           text-blue-700">
+                    {{ session('info') }}
+                </div>
+            @endif
+
 
             <!-- SUCCESS -->
 

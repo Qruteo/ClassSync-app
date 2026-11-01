@@ -26,6 +26,13 @@
         .nav-link.active span {
             color: white;
         }
+
+        @media (min-width: 1024px) {
+            #sidebar.sidebar-closed {
+                margin-left: -16rem;
+                transform: translateX(-100%);
+            }
+        }
     </style>
 
     @stack('styles')
@@ -45,7 +52,14 @@
 
         <div class="flex-1 flex flex-col min-h-0">
             {{-- LOGO --}}
-            <div class="h-20 flex items-center px-5 border-b border-slate-200 shrink-0">
+            <div class="h-20 flex items-center justify-between px-5 border-b border-slate-200 shrink-0">
+                <button
+                    type="button"
+                    onclick="toggleSidebar()"
+                    aria-label="Tutup sidebar"
+                    class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition">
+                    <span class="text-lg leading-none">&gt;&gt;</span>
+                </button>
                 <a href="{{ route('student.dashboard') }}" class="flex items-center">
                     <img
                         src="{{ asset('images/classsync-logo.png') }}"
@@ -108,7 +122,7 @@
         <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 sticky top-0 z-30 shrink-0">
             <div class="flex items-center gap-3">
                 <button onclick="toggleSidebar()"
-                        class="lg:hidden p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                        class="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
                     ☰
                 </button>
                 <span class="text-sm font-semibold text-slate-500">
@@ -141,6 +155,7 @@
         const sidebar = document.getElementById('sidebar');
         const overlay = document.getElementById('sidebar-overlay');
         sidebar.classList.toggle('-translate-x-full');
+        sidebar.classList.toggle('sidebar-closed');
         if (overlay) {
             overlay.classList.toggle('hidden');
         }

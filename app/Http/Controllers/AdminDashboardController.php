@@ -1106,10 +1106,24 @@ public function jadwalBulkDestroy(Request $request)
 
         $classes = ClassRoom::orderBy('name')->get();
         $days    = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $jpOptions = Schedule::query()
+            ->where('is_active', true)
+            ->orderBy('start_time')
+            ->get(['day', 'start_time', 'end_time'])
+            ->groupBy('day')
+            ->flatMap(function ($schedules) {
+                return $schedules->unique(fn ($schedule) => $schedule->start_time . '|' . $schedule->end_time)
+                    ->values()
+                    ->keys()
+                    ->map(fn ($index) => $index + 1);
+            })
+            ->unique()
+            ->sort()
+            ->values();
 
         return view(
             'auth.admin.absensi.index',
-            compact('classes', 'days')
+            compact('classes', 'days', 'jpOptions')
         );
     }
 
@@ -1138,6 +1152,36 @@ public function jadwalBulkDestroy(Request $request)
 
         if ($request->filled('date')) {
             $query->whereDate('session_date', $request->date);
+        }
+
+        if ($request->filled('jp') && $request->jp !== 'all') {
+            $jp = (int) $request->jp;
+            $query->whereHas('schedule', function ($scheduleQuery) use ($jp) {
+                $scheduleQuery
+                    ->where('is_active', true)
+                    ->where(function ($dayQuery) use ($jp) {
+                        $days = Schedule::query()
+                            ->where('is_active', true)
+                            ->select(['day', 'start_time', 'end_time'])
+                            ->orderBy('start_time')
+                            ->get()
+                            ->groupBy('day');
+
+                        foreach ($days as $day => $schedules) {
+                            $slot = $schedules
+                                ->unique(fn ($schedule) => $schedule->start_time . '|' . $schedule->end_time)
+                                ->values()
+                                ->get($jp - 1);
+                            if ($slot) {
+                                $dayQuery->orWhere(function ($slotQuery) use ($day, $slot) {
+                                    $slotQuery->where('day', $day)
+                                        ->where('start_time', $slot->start_time)
+                                        ->where('end_time', $slot->end_time);
+                                });
+                            }
+                        }
+                    });
+            });
         }
 
         if ($request->filled('search')) {

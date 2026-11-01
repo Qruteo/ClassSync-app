@@ -42,7 +42,7 @@
     <div class="bg-white rounded-xl shadow-sm
                 border border-gray-100 p-6">
 
-        <form method="POST"
+        <form id="edit-schedule-form" method="POST"
               action="{{ route('admin.jadwal.update', $schedule) }}">
 
             @csrf
@@ -186,7 +186,7 @@
 
                 <div class="flex items-center gap-3 pt-4">
 
-                    <button type="submit"
+                    <button type="submit" id="open-edit-confirmation"
                             class="bg-blue-600 hover:bg-blue-700
                                    text-white px-5 py-2.5 rounded-lg">
 
@@ -203,10 +203,10 @@
 
                     </a>
 
-                    <button type="submit"
+                    <button type="button" id="open-delete-confirmation"
                             form="delete-schedule-form"
                             class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg"
-                            onclick="return confirm('Hapus jadwal ini? Sesi terkait dapat ikut terdampak.')">
+                            >
                         Hapus Jadwal
                     </button>
 
@@ -225,6 +225,46 @@
 
 </div>
 
+<div id="delete-confirmation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div class="border-b border-slate-200 px-6 py-4">
+            <h3 class="text-lg font-bold text-slate-900">Konfirmasi Hapus Jadwal</h3>
+            <p class="mt-1 text-xs text-slate-500">Jadwal berikut akan dihapus.</p>
+        </div>
+        <div class="space-y-2 px-6 py-5 text-sm text-slate-700">
+            <p><strong>Guru:</strong> {{ $schedule->teacher?->user?->name ?? '-' }}</p>
+            <p><strong>Kelas:</strong> {{ $schedule->classRoom?->name ?? '-' }}</p>
+            <p><strong>Mata Pelajaran:</strong> {{ $schedule->subject?->name ?? '-' }}</p>
+            <p><strong>Hari:</strong> {{ $schedule->day }}</p>
+            <p><strong>Jam:</strong> {{ \Carbon\Carbon::parse($schedule->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($schedule->end_time)->format('H:i') }}</p>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+            <button type="button" id="cancel-delete-confirmation" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="button" id="confirm-delete-schedule" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Ya, Hapus</button>
+        </div>
+    </div>
+</div>
+
+<div id="edit-confirmation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div class="border-b border-slate-200 px-6 py-4">
+            <h3 class="text-lg font-bold text-slate-900">Konfirmasi Perubahan Jadwal</h3>
+            <p class="mt-1 text-xs text-slate-500">Pastikan data berikut sudah benar sebelum disimpan.</p>
+        </div>
+        <div class="space-y-2 px-6 py-5 text-sm text-slate-700">
+            <p><strong>Guru:</strong> <span id="edit-summary-teacher"></span></p>
+            <p><strong>Kelas:</strong> <span id="edit-summary-class"></span></p>
+            <p><strong>Mata Pelajaran:</strong> <span id="edit-summary-subject"></span></p>
+            <p><strong>Hari:</strong> <span id="edit-summary-day"></span></p>
+            <p><strong>Jam:</strong> <span id="edit-summary-time"></span></p>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+            <button type="button" id="cancel-edit-confirmation" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Periksa Lagi</button>
+            <button type="button" id="confirm-edit-schedule" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Konfirmasi & Simpan</button>
+        </div>
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -235,6 +275,10 @@
     const subjectId = document.getElementById('subject-id');
     const classId = document.getElementById('class-id');
     const subjectLabel = document.getElementById('teacher-subject');
+    const editForm = document.getElementById('edit-schedule-form');
+    const editConfirmationModal = document.getElementById('edit-confirmation-modal');
+    const deleteForm = document.getElementById('delete-schedule-form');
+    const deleteConfirmationModal = document.getElementById('delete-confirmation-modal');
 
     function syncSearchValue(input, listId, hiddenInput) {
         const match = [...document.getElementById(listId).options]
@@ -266,5 +310,30 @@
     if (selectedTeacherOption) teacherSearch.value = selectedTeacherOption.value;
     restoreSearchValue(classSearch, 'class-options', classId);
     updateTeacherSubject();
+
+    editForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.getElementById('edit-summary-teacher').textContent = teacherSearch.value || '-';
+        document.getElementById('edit-summary-class').textContent = classSearch.value || '-';
+        document.getElementById('edit-summary-subject').textContent = subjectLabel.textContent.replace('Otomatis: ', '') || '-';
+        document.getElementById('edit-summary-day').textContent = editForm.elements.day.value || '-';
+        document.getElementById('edit-summary-time').textContent = `${editForm.elements.start_time.value || '-'} - ${editForm.elements.end_time.value || '-'}`;
+        editConfirmationModal.classList.remove('hidden');
+        editConfirmationModal.classList.add('flex');
+    });
+    document.getElementById('cancel-edit-confirmation').addEventListener('click', () => {
+        editConfirmationModal.classList.add('hidden');
+        editConfirmationModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-edit-schedule').addEventListener('click', () => editForm.submit());
+    document.getElementById('open-delete-confirmation').addEventListener('click', () => {
+        deleteConfirmationModal.classList.remove('hidden');
+        deleteConfirmationModal.classList.add('flex');
+    });
+    document.getElementById('cancel-delete-confirmation').addEventListener('click', () => {
+        deleteConfirmationModal.classList.add('hidden');
+        deleteConfirmationModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-delete-schedule').addEventListener('click', () => deleteForm.submit());
 </script>
 @endpush

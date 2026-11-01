@@ -66,21 +66,21 @@
         <div class="flex-1 flex flex-col min-h-0">
             <!-- ================= LOGO ================= -->
             <div class="h-20 flex items-center justify-between px-5 border-b border-slate-200 shrink-0">
+                <button
+                    type="button"
+                    onclick="toggleSidebar()"
+                    aria-label="Tutup sidebar"
+                    class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition">
+                    <span class="text-lg leading-none">&gt;&gt;</span>
+                </button>
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center">
                     <img
                         src="{{ asset('images/classsync-logo.png') }}"
                         alt="ClassSync Admin"
                         class="w-48 h-14 object-contain"
                         onerror="this.onerror=null; this.src=''; this.insertAdjacentHTML('beforebegin', '<div class=\'flex items-center gap-3\'><div class=\'w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-md\'>C</div><div><span class=\'text-lg font-bold text-slate-900\'>Class<span class=\'text-blue-600\'>Sync</span></span><span class=\'block text-[10px] font-semibold text-blue-600 tracking-wider uppercase\'>Admin Panel</span></div></div>'); this.remove();"
-                    >
-                </a>
-                <button
-                    type="button"
-                    onclick="toggleSidebar()"
-                    aria-label="Tutup sidebar"
-                    class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition">
-                    <span class="text-xl leading-none">×</span>
-                </button>
+                        >
+                    </a>
             </div>
 
             <!-- ================= NAVIGATION ================= -->

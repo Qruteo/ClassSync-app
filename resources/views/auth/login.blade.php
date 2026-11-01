@@ -387,7 +387,7 @@
                     type="radio"
                     name="role"
                     value="admin"
-                    {{ old('role', 'admin') === 'admin' ? 'checked' : '' }}
+                    {{ old('role', 'guru') === 'admin' ? 'checked' : '' }}
                 >
 
                 <div class="role-box">
@@ -403,7 +403,7 @@
                     type="radio"
                     name="role"
                     value="guru"
-                    {{ old('role') === 'guru' ? 'checked' : '' }}
+                    {{ old('role', 'guru') === 'guru' ? 'checked' : '' }}
                 >
 
                 <div class="role-box">

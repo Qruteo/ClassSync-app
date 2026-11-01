@@ -162,15 +162,18 @@
                     <label for="material" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                         Materi Pembelajaran <span class="text-rose-500">*</span>
                     </label>
-                    <input
-                        type="text"
-                        id="material"
-                        name="material"
-                        value="{{ old('material', $classSession->material) }}"
-                        required
-                        placeholder="Contoh: Bab 3 - Persamaan Kuadrat dan Penerapannya..."
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
-                    />
+                    <div class="flex gap-2">
+                        <input
+                            type="text"
+                            id="material"
+                            name="material"
+                            value="{{ old('material', $classSession->material) }}"
+                            required
+                            placeholder="Contoh: Bab 3 - Persamaan Kuadrat dan Penerapannya..."
+                            class="min-w-0 flex-1 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                        />
+                        <button type="button" data-speech-target="material" aria-label="Dikte materi" title="Dikte materi" class="speech-button inline-flex w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-lg text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition">🎙️</button>
+                    </div>
                     @error('material')
                         <p class="text-xs text-rose-600 mt-1 font-semibold">{{ $message }}</p>
                     @enderror
@@ -180,19 +183,21 @@
                     <label for="notes" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                         Catatan Sesi (Opsional)
                     </label>
-                    <textarea
-                        id="notes"
-                        name="notes"
-                        rows="2"
-                        placeholder="Contoh: Tugas mandiri dikumpulkan minggu depan, dsb..."
-                        class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
-                    >{{ old('notes', $classSession->notes) }}</textarea>
+                    <div class="flex gap-2">
+                        <textarea
+                            id="notes"
+                            name="notes"
+                            rows="2"
+                            placeholder="Contoh: Tugas mandiri dikumpulkan minggu depan, dsb..."
+                            class="min-w-0 flex-1 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                        >{{ old('notes', $classSession->notes) }}</textarea>
+                        <button type="button" data-speech-target="notes" aria-label="Dikte catatan" title="Dikte catatan" class="speech-button inline-flex w-12 shrink-0 items-center justify-center self-start rounded-xl border border-slate-200 bg-slate-50 text-lg text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition">🎙️</button>
+                    </div>
                 </div>
 
                 <div class="pt-2 flex justify-end">
                     <button
                         type="submit"
-                        onclick="return confirm('Apakah Anda yakin ingin submit sesi kelas ini? Waktu submit akan dicatat sekarang.')"
                         class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition shadow-md shadow-blue-500/20 active:scale-[0.98]">
                         🚀 Submit Sesi Mengajar
                     </button>
@@ -276,7 +281,7 @@
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="hadir">
                                         <button type="submit" title="Tandai Hadir" data-status-button="hadir"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
+                                            class="status-button px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap
                                             {{ in_array($status, ['hadir','present'])
                                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
                                                 : 'bg-white text-emerald-600 border-emerald-300 hover:bg-emerald-50' }}">
@@ -290,7 +295,7 @@
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="izin">
                                         <button type="submit" title="Tandai Izin" data-status-button="izin"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
+                                            class="status-button px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap
                                             {{ $status === 'izin'
                                                 ? 'bg-blue-500 text-white border-blue-500 shadow-sm'
                                                 : 'bg-white text-blue-600 border-blue-300 hover:bg-blue-50' }}">
@@ -304,7 +309,7 @@
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="sakit">
                                         <button type="submit" title="Tandai Sakit" data-status-button="sakit"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
+                                            class="status-button px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap
                                             {{ $status === 'sakit'
                                                 ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                                                 : 'bg-white text-amber-600 border-amber-300 hover:bg-amber-50' }}">
@@ -318,7 +323,7 @@
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
                                         <input type="hidden" name="status" value="alfa">
                                         <button type="submit" title="Tandai Alfa" data-status-button="alfa"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
+                                            class="status-button px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap
                                             {{ in_array($status, ['alfa','absent'])
                                                 ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
                                                 : 'bg-white text-rose-600 border-rose-300 hover:bg-rose-50' }}">
@@ -330,9 +335,9 @@
                                     <form method="POST" action="{{ route('teacher.session.attendance', ['classSession' => $classSession->id]) }}">
                                         @csrf
                                         <input type="hidden" name="student_id" value="{{ $student->id }}">
-                                        <input type="hidden" name="status" value="terlambat">
+                                        <input type="hidden" name="status" value="late">
                                         <button type="submit" title="Tandai Terlambat" data-status-button="terlambat"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition
+                                            class="status-button px-3 py-1.5 rounded-lg text-xs font-bold border transition whitespace-nowrap
                                             {{ in_array($status, ['terlambat','late'])
                                                 ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
                                                 : 'bg-white text-orange-600 border-orange-300 hover:bg-orange-50' }}">
@@ -360,20 +365,39 @@
 
 </div>
 
-<div id="attendance-overview" class="max-w-5xl mx-auto mt-6 bg-blue-50 border border-blue-200 rounded-2xl p-5">
-    <h3 class="font-bold text-blue-900">Overview sebelum submit</h3>
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-sm">
-        <div>Hadir: <strong id="overview-hadir">0</strong></div>
-        <div>Terlambat: <strong id="overview-terlambat">0</strong></div>
-        <div>Sakit: <strong id="overview-sakit">0</strong></div>
-        <div>Izin: <strong id="overview-izin">0</strong></div>
-        <div>Alfa: <strong id="overview-alfa">0</strong></div>
+<div id="attendance-overview" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="overview-title">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        <div class="flex items-start justify-between border-b border-slate-200 p-5">
+            <div>
+                <h3 id="overview-title" class="font-bold text-slate-900">Konfirmasi Submit Sesi</h3>
+                <p class="mt-1 text-xs text-slate-500">Pastikan materi dan status presensi siswa sudah benar.</p>
+            </div>
+            <button type="button" data-close-overview class="text-2xl leading-none text-slate-400 hover:text-slate-700" aria-label="Tutup overview">&times;</button>
+        </div>
+        <div class="space-y-4 p-5">
+            <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+                <div class="rounded-lg bg-emerald-50 p-3 text-emerald-800">Hadir: <strong id="overview-hadir">0</strong></div>
+                <div class="rounded-lg bg-orange-50 p-3 text-orange-800">Terlambat: <strong id="overview-terlambat">0</strong></div>
+                <div class="rounded-lg bg-slate-100 p-3 text-slate-700">Sakit: <strong id="overview-sakit">0</strong></div>
+                <div class="rounded-lg bg-blue-50 p-3 text-blue-800">Izin: <strong id="overview-izin">0</strong></div>
+                <div class="rounded-lg bg-rose-50 p-3 text-rose-800">Alfa: <strong id="overview-alfa">0</strong></div>
+            </div>
+            <div class="space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+                <p><strong>Materi:</strong> <span id="overview-material">-</span></p>
+                <p><strong>Catatan:</strong> <span id="overview-notes">-</span></p>
+            </div>
+            <div class="space-y-1 text-xs text-slate-600">
+                <p><strong>Siswa Terlambat:</strong> <span id="overview-terlambat-names">-</span></p>
+                <p><strong>Siswa Sakit:</strong> <span id="overview-sakit-names">-</span></p>
+                <p><strong>Siswa Izin:</strong> <span id="overview-izin-names">-</span></p>
+                <p><strong>Siswa Alfa:</strong> <span id="overview-alfa-names">-</span></p>
+            </div>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-slate-200 p-5">
+            <button type="button" data-close-overview class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Periksa Lagi</button>
+            <button type="button" id="confirm-session-submit" class="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Konfirmasi & Submit</button>
+        </div>
     </div>
-    <p class="mt-3 text-xs text-blue-800"><strong>Materi:</strong> <span id="overview-material">-</span></p>
-    <p class="text-xs text-blue-800"><strong>Catatan:</strong> <span id="overview-notes">-</span></p>
-    <p class="mt-2 text-xs text-blue-800"><strong>Siswa Alfa:</strong> <span id="overview-alfa-names">-</span></p>
-    <p class="text-xs text-blue-800"><strong>Siswa Sakit:</strong> <span id="overview-sakit-names">-</span></p>
-    <p class="text-xs text-blue-800"><strong>Siswa Izin:</strong> <span id="overview-izin-names">-</span></p>
 </div>
 
 @push('scripts')
@@ -392,7 +416,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function updateOverview() {
         const counts = { hadir: 0, terlambat: 0, sakit: 0, izin: 0, alfa: 0 };
-        const names = { sakit: [], izin: [], alfa: [] };
+        const names = { terlambat: [], sakit: [], izin: [], alfa: [] };
         document.querySelectorAll('[data-student-row]').forEach(function (row) {
             const status = row.dataset.status || 'hadir';
             const normalized = statusLabels[status] === 'Terlambat' ? 'terlambat'
@@ -406,13 +430,16 @@ document.addEventListener('DOMContentLoaded', function () {
             const element = document.getElementById('overview-' + key);
             if (element) element.textContent = counts[key];
         });
-        ['alfa', 'sakit', 'izin'].forEach(function (key) {
+        ['terlambat', 'alfa', 'sakit', 'izin'].forEach(function (key) {
             const element = document.getElementById('overview-' + key + '-names');
             if (element) element.textContent = names[key].join(', ') || '-';
         });
         document.getElementById('overview-material').textContent = document.getElementById('material')?.value || '-';
         document.getElementById('overview-notes').textContent = document.getElementById('notes')?.value || '-';
     }
+
+    const sessionForm = document.querySelector('form[action*="/finish"]');
+    const overview = document.getElementById('attendance-overview');
 
     document.querySelectorAll('[data-student-row] form').forEach(function (form) {
         form.addEventListener('submit', function (event) {
@@ -435,20 +462,40 @@ document.addEventListener('DOMContentLoaded', function () {
                 return response.json();
             }).then(function (result) {
                 row.dataset.status = result.status;
+                const buttonStyles = {
+                    hadir: ['bg-emerald-500', 'border-emerald-500', 'text-emerald-600', 'border-emerald-300', 'hover:bg-emerald-50'],
+                    izin: ['bg-blue-500', 'border-blue-500', 'text-blue-600', 'border-blue-300', 'hover:bg-blue-50'],
+                    sakit: ['bg-amber-500', 'border-amber-500', 'text-amber-600', 'border-amber-300', 'hover:bg-amber-50'],
+                    alfa: ['bg-rose-500', 'border-rose-500', 'text-rose-600', 'border-rose-300', 'hover:bg-rose-50'],
+                    absent: ['bg-rose-500', 'border-rose-500', 'text-rose-600', 'border-rose-300', 'hover:bg-rose-50'],
+                    terlambat: ['bg-orange-500', 'border-orange-500', 'text-orange-600', 'border-orange-300', 'hover:bg-orange-50'],
+                    late: ['bg-orange-500', 'border-orange-500', 'text-orange-600', 'border-orange-300', 'hover:bg-orange-50']
+                };
+                const normalizedResultStatus = result.status === 'present'
+                    ? 'hadir'
+                    : result.status === 'late'
+                        ? 'terlambat'
+                        : result.status === 'absent'
+                            ? 'alfa'
+                            : result.status;
+                const activeStyle = buttonStyles[normalizedResultStatus] || buttonStyles.alfa;
                 row.querySelectorAll('[data-status-button]').forEach(function (statusButton) {
-                    statusButton.classList.remove('bg-emerald-500', 'text-white', 'border-emerald-500', 'bg-blue-500', 'border-blue-500', 'bg-amber-500', 'border-amber-500', 'bg-rose-500', 'border-rose-500', 'bg-orange-500', 'border-orange-500');
-                    if (statusButton.dataset.statusButton === result.status) {
-                        statusButton.classList.add(
-                            result.status === 'hadir' ? 'bg-emerald-500' :
-                            result.status === 'izin' ? 'bg-blue-500' :
-                            result.status === 'sakit' ? 'bg-amber-500' :
-                            result.status === 'terlambat' ? 'bg-orange-500' : 'bg-rose-500',
-                            'text-white',
-                            result.status === 'hadir' ? 'border-emerald-500' :
-                            result.status === 'izin' ? 'border-blue-500' :
-                            result.status === 'sakit' ? 'border-amber-500' :
-                            result.status === 'terlambat' ? 'border-orange-500' : 'border-rose-500'
-                        );
+                    const buttonStatus = statusButton.dataset.statusButton;
+                    const style = buttonStyles[buttonStatus] || buttonStyles.alfa;
+                    statusButton.classList.remove(
+                        'bg-white', 'text-emerald-600', 'border-emerald-300', 'hover:bg-emerald-50',
+                        'text-blue-600', 'border-blue-300', 'hover:bg-blue-50',
+                        'text-amber-600', 'border-amber-300', 'hover:bg-amber-50',
+                        'text-rose-600', 'border-rose-300', 'hover:bg-rose-50',
+                        'text-orange-600', 'border-orange-300', 'hover:bg-orange-50',
+                        'bg-emerald-500', 'bg-blue-500', 'bg-amber-500', 'bg-rose-500', 'bg-orange-500',
+                        'border-emerald-500', 'border-blue-500', 'border-amber-500', 'border-rose-500', 'border-orange-500',
+                        'text-white', 'shadow-sm'
+                    );
+                    if (buttonStatus === normalizedResultStatus) {
+                        statusButton.classList.add(activeStyle[0], activeStyle[1], 'text-white', 'shadow-sm');
+                    } else {
+                        statusButton.classList.add('bg-white', style[2], style[3], style[4]);
                     }
                 });
                 updateOverview();
@@ -461,6 +508,90 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('#material, #notes').forEach(function (input) {
         input.addEventListener('input', updateOverview);
     });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const subjectName = @json(strtolower($classSession->schedule?->subject?->name ?? ''));
+    const isEnglishSubject = subjectName.includes('english') || subjectName.includes('bahasa inggris');
+    const speechLanguages = isEnglishSubject ? ['en-US', 'id-ID'] : ['id-ID', 'en-US'];
+
+    document.querySelectorAll('[data-speech-target]').forEach(function (button) {
+        if (!SpeechRecognition) {
+            button.title = 'Dikte tidak didukung browser ini';
+            button.addEventListener('click', function () {
+                window.alert('Fitur dikte tidak didukung oleh browser ini. Gunakan Chrome atau Microsoft Edge.');
+            });
+            return;
+        }
+
+        button.addEventListener('click', function () {
+            const target = document.getElementById(button.dataset.speechTarget);
+            button.disabled = true;
+            button.classList.add('bg-blue-100', 'text-blue-700', 'animate-pulse');
+
+            let fallbackStarted = false;
+            const startRecognition = function (language, allowFallback) {
+                const recognition = new SpeechRecognition();
+                let receivedResult = false;
+                recognition.lang = language;
+                recognition.interimResults = false;
+                recognition.continuous = false;
+                recognition.onresult = function (event) {
+                    receivedResult = true;
+                    const transcript = event.results[0][0].transcript;
+                    target.value = target.value.trim()
+                        ? `${target.value.trim()} ${transcript}`
+                        : transcript;
+                    target.dispatchEvent(new Event('input', { bubbles: true }));
+                };
+                recognition.onerror = function (event) {
+                    const canRetry = allowFallback
+                        && !fallbackStarted
+                        && ['no-speech', 'language-not-supported'].includes(event.error);
+                    if (canRetry) {
+                        fallbackStarted = true;
+                        startRecognition(speechLanguages[1], false);
+                    } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+                        window.alert(`Dikte gagal: ${event.error}. Pastikan izin mikrofon sudah diberikan.`);
+                    }
+                };
+                recognition.onend = function () {
+                    if (allowFallback && !receivedResult && !fallbackStarted) {
+                        fallbackStarted = true;
+                        startRecognition(speechLanguages[1], false);
+                        return;
+                    }
+                    button.disabled = false;
+                    button.classList.remove('bg-blue-100', 'text-blue-700', 'animate-pulse');
+                };
+                recognition.start();
+            };
+            startRecognition(speechLanguages[0], true);
+        });
+    });
+
+    if (sessionForm && overview) {
+        let confirmedSubmit = false;
+        sessionForm.addEventListener('submit', function (event) {
+            if (confirmedSubmit) return;
+            event.preventDefault();
+            updateOverview();
+            overview.classList.remove('hidden');
+            overview.classList.add('flex');
+        });
+
+        overview.querySelectorAll('[data-close-overview]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                overview.classList.add('hidden');
+                overview.classList.remove('flex');
+            });
+        });
+
+        document.getElementById('confirm-session-submit').addEventListener('click', function () {
+            confirmedSubmit = true;
+            sessionForm.submit();
+        });
+    }
+
     updateOverview();
 });
 </script>

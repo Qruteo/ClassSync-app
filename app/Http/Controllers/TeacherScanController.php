@@ -175,7 +175,7 @@ class TeacherScanController extends Controller
             return redirect()
                 ->route('teacher.scan')
                 ->with(
-                    'error',
+                    'info',
                     'Jadwal di kelas yang dipindai sudah tidak berlangsung. Silakan scan QR kelas '
                     . $formatClassReminder($currentOtherBlock) . '.'
                 );
@@ -243,7 +243,7 @@ class TeacherScanController extends Controller
 
                     return redirect()
                         ->route('teacher.scan')
-                        ->with('error', $message);
+                        ->with($currentOtherBlock ? 'info' : 'error', $message);
                 }
 
                 // Sesi masih aktif, arahkan ke halaman sesi tanpa membuat sesi baru

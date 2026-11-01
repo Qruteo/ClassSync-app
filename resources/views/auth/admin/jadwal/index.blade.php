@@ -3,7 +3,7 @@
 @section('page-title', 'Jadwal')
 
 @php
-    $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
     $classes = $schedules->pluck('classRoom')->filter()->unique('id')->sortBy('name')->values();
     $scheduleGroups = $schedules->groupBy(fn ($schedule) => $schedule->class_id . '|' . $schedule->day);
 @endphp
@@ -156,11 +156,48 @@
         <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
             <button type="button" id="close-schedule-modal-bottom" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>
             <a id="detail-edit" href="#" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">✏️ Edit</a>
-            <form id="detail-delete-form" method="POST" onsubmit="return confirm('Hapus jadwal ini?')" class="inline">
+            <form id="detail-delete-form" method="POST" class="inline">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">🗑️ Hapus</button>
             </form>
+        </div>
+    </div>
+</div>
+
+<div id="delete-confirmation-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div class="border-b border-slate-200 px-6 py-4">
+            <h3 class="text-lg font-bold text-slate-900">Konfirmasi Hapus Jadwal</h3>
+            <p class="mt-1 text-xs text-slate-500">Periksa ringkasan sebelum data dihapus.</p>
+        </div>
+        <div class="space-y-2 px-6 py-5 text-sm text-slate-700">
+            <p><strong>Hari:</strong> <span id="delete-summary-day"></span></p>
+            <p><strong>Jam:</strong> <span id="delete-summary-time"></span></p>
+            <p><strong>Kelas:</strong> <span id="delete-summary-class"></span></p>
+            <p><strong>Mata Pelajaran:</strong> <span id="delete-summary-subject"></span></p>
+            <p><strong>Guru:</strong> <span id="delete-summary-teacher"></span></p>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+            <button type="button" id="cancel-delete-confirmation" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="button" id="confirm-delete-schedule" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Ya, Hapus</button>
+        </div>
+    </div>
+</div>
+
+<div id="bulk-delete-confirmation-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div class="border-b border-slate-200 px-6 py-4">
+            <h3 class="text-lg font-bold text-slate-900">Konfirmasi Hapus Jadwal</h3>
+            <p class="mt-1 text-xs text-slate-500">Ringkasan data yang akan dihapus.</p>
+        </div>
+        <div class="px-6 py-5 text-sm text-slate-700">
+            <p>Sebanyak <strong id="bulk-delete-count">0</strong> jadwal terpilih akan dihapus.</p>
+            <p class="mt-2 text-xs text-rose-600">Sesi terkait dapat ikut terdampak.</p>
+        </div>
+        <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+            <button type="button" id="cancel-bulk-delete" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="button" id="confirm-bulk-delete" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Ya, Hapus</button>
         </div>
     </div>
 </div>
@@ -174,6 +211,11 @@
 @push('scripts')
 <script>
     const modal = document.getElementById('schedule-modal');
+    const deleteConfirmationModal = document.getElementById('delete-confirmation-modal');
+    const detailDeleteForm = document.getElementById('detail-delete-form');
+    const bulkDeleteForm = document.getElementById('bulk-delete-form');
+    const bulkDeleteConfirmationModal = document.getElementById('bulk-delete-confirmation-modal');
+    let selectedDeleteDetails = null;
     const closeModal = () => {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
@@ -186,7 +228,8 @@
                 document.getElementById('detail-' + key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())).textContent = details[key];
             });
             document.getElementById('detail-edit').href = details.editUrl;
-            document.getElementById('detail-delete-form').action = details.deleteUrl;
+            detailDeleteForm.action = details.deleteUrl;
+            selectedDeleteDetails = details;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         });
@@ -194,6 +237,20 @@
 
     document.getElementById('close-schedule-modal').addEventListener('click', closeModal);
     document.getElementById('close-schedule-modal-bottom').addEventListener('click', closeModal);
+    detailDeleteForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!selectedDeleteDetails) return;
+        ['day', 'time', 'class', 'subject', 'teacher'].forEach((key) => {
+            document.getElementById('delete-summary-' + key).textContent = selectedDeleteDetails[key];
+        });
+        deleteConfirmationModal.classList.remove('hidden');
+        deleteConfirmationModal.classList.add('flex');
+    });
+    document.getElementById('cancel-delete-confirmation').addEventListener('click', () => {
+        deleteConfirmationModal.classList.add('hidden');
+        deleteConfirmationModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-delete-schedule').addEventListener('click', () => detailDeleteForm.submit());
     modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(); });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
 
@@ -203,11 +260,18 @@
             alert('Pilih minimal satu jadwal.');
             return false;
         }
-        if (!confirm(`Hapus ${selected.length} jadwal terpilih?`)) return false;
         document.getElementById('bulk-delete-inputs').innerHTML = selected
             .map((item) => `<input type="hidden" name="selected_ids[]" value="${item.value}">`)
             .join('');
-        return true;
+        document.getElementById('bulk-delete-count').textContent = selected.length;
+        bulkDeleteConfirmationModal.classList.remove('hidden');
+        bulkDeleteConfirmationModal.classList.add('flex');
+        return false;
     }
+    document.getElementById('cancel-bulk-delete').addEventListener('click', () => {
+        bulkDeleteConfirmationModal.classList.add('hidden');
+        bulkDeleteConfirmationModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-bulk-delete').addEventListener('click', () => bulkDeleteForm.submit());
 </script>
 @endpush

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClassSession;
+use App\Models\Schedule;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -55,7 +58,32 @@ class LoginController extends Controller
         }
 
         if ($user->role === 'guru') {
-            return redirect()->route('teacher.dashboard')
+            $dayMap = [
+                'Sunday' => 'Minggu',
+                'Monday' => 'Senin',
+                'Tuesday' => 'Selasa',
+                'Wednesday' => 'Rabu',
+                'Thursday' => 'Kamis',
+                'Friday' => 'Jumat',
+                'Saturday' => 'Sabtu',
+            ];
+            $today = Carbon::today();
+            $todayDay = $dayMap[$today->format('l')] ?? $today->format('l');
+
+            $hasUnscannedSchedule = $user->teacher
+                && Schedule::query()
+                ->where('teacher_id', $user->teacher->id)
+                ->where('is_active', true)
+                ->where(function ($query) use ($todayDay) {
+                    $query->where('day', $todayDay)
+                        ->orWhere('day', now()->format('l'));
+                })
+                ->whereDoesntHave('classSessions', function ($query) use ($today) {
+                    $query->whereDate('session_date', $today);
+                })
+                ->exists();
+
+            return redirect()->route($hasUnscannedSchedule ? 'teacher.scan' : 'teacher.dashboard')
                 ->with('success', 'Login guru berhasil.');
         }
 

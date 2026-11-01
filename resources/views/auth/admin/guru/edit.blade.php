@@ -55,7 +55,7 @@
             $formPairs = old('code_subjects', $existingPairs ?: [['code' => '', 'subject_id' => '']]);
         @endphp
 
-        <form
+        <form id="edit-record-form"
             method="POST"
             action="{{ route('admin.guru.update', $teacherTargetId) }}"
         >
@@ -192,15 +192,21 @@
                 </button>
 
                 <button
-                    type="submit"
+                    type="button" id="open-delete-confirmation"
                     form="delete-teacher-form"
                     class="px-5 py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700"
-                    onclick="return confirm('Hapus data guru ini? Jadwal terkait dapat ikut terhapus.')"
                 >
                     Hapus Guru
                 </button>
 
             </div>
+
+            <div id="record-confirmation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"><div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h3 id="confirmation-title" class="text-lg font-bold"></h3><div id="confirmation-summary" class="mt-3 rounded-lg bg-slate-50 p-3 text-sm"></div><div class="mt-5 flex justify-end gap-3"><button type="button" id="cancel-confirmation" class="rounded-lg border px-4 py-2 text-sm">Periksa Lagi</button><button type="button" id="confirm-action" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Konfirmasi</button></div></div></div>
+            @push('scripts')
+            <script>
+            const editForm=document.getElementById('edit-record-form'),deleteForm=document.getElementById('delete-teacher-form'),modal=document.getElementById('record-confirmation-modal'),actionButton=document.getElementById('confirm-action');function openConfirmation(action){document.getElementById('confirmation-title').textContent=action==='delete'?'Konfirmasi Hapus Guru':'Konfirmasi Perubahan Guru';document.getElementById('confirmation-summary').innerHTML=`<p><strong>Nama:</strong> ${editForm.elements.name?.value||'-'}</p><p><strong>Email:</strong> ${editForm.elements.email?.value||'-'}</p>`;actionButton.dataset.action=action;modal.classList.remove('hidden');modal.classList.add('flex')}editForm.addEventListener('submit',e=>{e.preventDefault();openConfirmation('edit')});document.getElementById('open-delete-confirmation').addEventListener('click',()=>openConfirmation('delete'));document.getElementById('cancel-confirmation').addEventListener('click',()=>{modal.classList.add('hidden');modal.classList.remove('flex')});actionButton.addEventListener('click',()=>{(actionButton.dataset.action==='delete'?deleteForm:editForm).submit()});
+            </script>
+            @endpush
 
         </form>
 

@@ -33,6 +33,13 @@
             box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
         }
 
+        @media (min-width: 1024px) {
+            #sidebar.sidebar-closed {
+                margin-left: -16rem;
+                transform: translateX(-100%);
+            }
+        }
+
     </style>
 
     @stack('styles')
@@ -66,7 +73,14 @@
 
         <!-- TOP LOGO & BRAND -->
         <div class="shrink-0">
-            <div class="h-20 flex items-center px-5 border-b border-slate-200">
+            <div class="h-20 flex items-center justify-between px-5 border-b border-slate-200">
+                <button
+                    type="button"
+                    onclick="toggleSidebar()"
+                    aria-label="Tutup sidebar"
+                    class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition">
+                    <span class="text-lg leading-none">&gt;&gt;</span>
+                </button>
                 <a href="{{ route('teacher.dashboard') }}" class="flex items-center">
                     <img
                         src="{{ asset('images/classsync-logo.png') }}"
@@ -170,8 +184,7 @@
                 <!-- MOBILE BUTTON -->
                 <button
                     onclick="toggleSidebar()"
-                    class="lg:hidden
-                           w-10 h-10
+                    class="w-10 h-10
                            rounded-lg
                            bg-slate-100
                            flex items-center
@@ -228,6 +241,7 @@
         const backdrop = document.getElementById('sidebar-backdrop');
 
         sidebar.classList.toggle('-translate-x-full');
+        sidebar.classList.toggle('sidebar-closed');
         if (backdrop) {
             backdrop.classList.toggle('hidden');
         }
