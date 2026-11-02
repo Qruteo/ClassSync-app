@@ -88,7 +88,7 @@
                 <div>
                     <label class="block text-xs font-semibold text-indigo-200 mb-1.5">PILIH HARI JADWAL</label>
                     <select name="day" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] as $day)
+                        @foreach(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'] as $day)
                             <option value="{{ $day }}">{{ $day }}</option>
                         @endforeach
                     </select>

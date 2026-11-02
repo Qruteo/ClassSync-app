@@ -40,7 +40,7 @@ class AdminExportController extends Controller
             return strtolower($t->user->name ?? '');
         });
 
-        $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $missedTeacherRows = [];
         $this->appendMissedTeacherRows(
             $missedTeacherRows,

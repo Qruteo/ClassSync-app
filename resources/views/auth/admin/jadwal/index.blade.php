@@ -3,7 +3,7 @@
 @section('page-title', 'Jadwal')
 
 @php
-    $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+    $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
     $classes = $schedules->pluck('classRoom')->filter()->unique('id')->sortBy('name')->values();
     $scheduleGroups = $schedules->groupBy(fn ($schedule) => $schedule->class_id . '|' . $schedule->day);
 @endphp

@@ -892,9 +892,7 @@ public function jadwalCreate()
         'Selasa',
         'Rabu',
         'Kamis',
-        'Jumat',
-        'Sabtu',
-        'Minggu',
+        'Jumat'
     ];
 
     return view(
@@ -974,9 +972,7 @@ public function jadwalEdit(Schedule $schedule)
         'Selasa',
         'Rabu',
         'Kamis',
-        'Jumat',
-        'Sabtu',
-        'Minggu',
+        'Jumat'
     ];
 
     return view(
@@ -1105,7 +1101,7 @@ public function jadwalBulkDestroy(Request $request)
         $this->checkAdmin();
 
         $classes = ClassRoom::orderBy('name')->get();
-        $days    = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $days    = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
         $jpOptions = Schedule::query()
             ->where('is_active', true)
             ->orderBy('start_time')
@@ -1458,7 +1454,7 @@ public function jadwalBulkDestroy(Request $request)
         $this->checkAdmin();
 
         $classes = ClassRoom::orderBy('name')->get(['id', 'name', 'room']);
-        $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 
         return view('auth.admin.monitoring.index', compact('classes', 'days'));
     }
