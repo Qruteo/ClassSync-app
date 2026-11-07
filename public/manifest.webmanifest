@@ -14,7 +14,7 @@
             "src": "/images/classsync-icon-192.png",
             "type": "image/png",
             "sizes": "192x192",
-            "purpose": "any"
+            "purpose": "any maskable"
         },
         {
             "src": "/images/classsync-icon-512.png",
