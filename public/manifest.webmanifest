@@ -1,0 +1,26 @@
+{
+    "name": "ClassSync",
+    "short_name": "ClassSync",
+    "description": "Platform manajemen kelas, jadwal, dan presensi sekolah.",
+    "lang": "id-ID",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait-primary",
+    "theme_color": "#2563eb",
+    "background_color": "#f8fafc",
+    "icons": [
+        {
+            "src": "/images/classsync-icon-192.png",
+            "type": "image/png",
+            "sizes": "192x192",
+            "purpose": "any"
+        },
+        {
+            "src": "/images/classsync-icon-512.png",
+            "type": "image/png",
+            "sizes": "512x512",
+            "purpose": "any maskable"
+        }
+    ]
+}

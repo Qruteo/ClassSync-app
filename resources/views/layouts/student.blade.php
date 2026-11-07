@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @include('partials.pwa-head')
     <title>@yield('title', 'Student Dashboard | ClassSync')</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -102,6 +103,7 @@
 
         {{-- LOGOUT FIXED AT BOTTOM LEFT --}}
         <div class="p-4 border-t border-slate-100 shrink-0 bg-white">
+            @include('partials.pwa-install-button')
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit"

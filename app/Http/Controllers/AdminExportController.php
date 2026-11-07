@@ -174,7 +174,7 @@ class AdminExportController extends Controller
                 break;
 
             case 'mata-pelajaran':
-                $headers = ['No', 'Nama Mata Pelajaran', 'Jumlah Jadwal'];
+                $headers = ['No', 'Nama Mata Pelajaran', 'Kode Mata Pelajaran', 'Jumlah Jadwal'];
                 $subjects = Subject::withCount(['schedules as schedules_count' => fn ($query) => $query->where('is_active', true)])
                     ->orderBy('name')
                     ->get();
@@ -183,6 +183,7 @@ class AdminExportController extends Controller
                     $data[] = [
                         $idx + 1,
                         $subj->name,
+                        $subj->code ?? '-',
                         $subj->schedules_count,
                     ];
                 }

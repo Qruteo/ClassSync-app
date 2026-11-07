@@ -6,6 +6,7 @@
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @include('partials.pwa-head')
 
     <title>
         @yield('title', 'ClassSync - Guru')
@@ -149,6 +150,7 @@
 
         <!-- FIXED LOGOUT BUTTON AT BOTTOM LEFT -->
         <div class="p-4 border-t border-slate-200 shrink-0 bg-white">
+            @include('partials.pwa-install-button')
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button
