@@ -1,9 +1,11 @@
-const CACHE_NAME = 'classsync-v3';
+const CACHE_NAME = 'classsync-v4';
 const PRECACHE_URLS = [
     '/offline.html',
     '/manifest.webmanifest',
     '/images/classsync-icon-192.png',
     '/images/classsync-icon-512.png',
+    '/images/classsync-icon-maskable-192.png',
+    '/images/classsync-icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
