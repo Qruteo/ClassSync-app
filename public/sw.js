@@ -1,4 +1,4 @@
-const CACHE_NAME = 'classsync-v2';
+const CACHE_NAME = 'classsync-v3';
 const PRECACHE_URLS = [
     '/offline.html',
     '/manifest.webmanifest',
