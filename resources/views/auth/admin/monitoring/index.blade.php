@@ -506,21 +506,29 @@
                 'Accept': 'application/json'
             }
         })
-        .then(response => response.json())
-        .then(res => {
-            if (res.success) {
-                currentData = res.data;
-                currentPage = res.current_page ?? 1;
-                lastPage = res.last_page ?? 1;
-                renderKPIs(res.kpi);
-                renderTable(res.data);
-                document.getElementById('rows-count-badge').innerText = `${res.total_rows} data`;
-                document.getElementById('last-sync-time').innerText = `Terakhir sync: ${res.timestamp}`;
-                renderPagination(res);
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
+            return response.json();
+        })
+        .then(res => {
+            if (!res.success) {
+                throw new Error('Monitoring data tidak berhasil dimuat');
+            }
+
+            currentData = res.data;
+            currentPage = res.current_page ?? 1;
+            lastPage = res.last_page ?? 1;
+            renderKPIs(res.kpi);
+            renderTable(res.data);
+            document.getElementById('rows-count-badge').innerText = `${res.total_rows} data`;
+            document.getElementById('last-sync-time').innerText = `Terakhir sync: ${res.timestamp}`;
+            renderPagination(res);
         })
         .catch(err => {
             console.error('Monitoring fetch error:', err);
+            document.getElementById('sync-status').innerText = 'Gagal memuat data monitoring';
         })
         .finally(() => {
             isFetching = false;

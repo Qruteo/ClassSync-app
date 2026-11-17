@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -1604,7 +1605,11 @@ public function jadwalBulkDestroy(Request $request)
             'classRoom',
             'subject',
             'teacher.user',
-        ])->where('is_active', true);
+        ]);
+
+        if (Schema::hasColumn('schedules', 'is_active')) {
+            $schedQuery->where('is_active', true);
+        }
 
         if ($filterClassId !== 'all') {
             $schedQuery->where('class_id', $filterClassId);
