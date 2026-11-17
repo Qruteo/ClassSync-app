@@ -67,6 +67,14 @@ class AdminDashboardController extends Controller
         $this->checkAdmin();
 
         $search = trim($request->query('search', ''));
+        $sort = $request->query('sort', 'latest');
+        $sortOptions = [
+            'name_asc' => ['name', 'asc'],
+            'name_desc' => ['name', 'desc'],
+            'latest' => ['created_at', 'desc'],
+            'oldest' => ['created_at', 'asc'],
+        ];
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['latest'];
         $students = User::whereRaw("LOWER(role) = 'siswa'")
             ->with('classes')
             ->when($search !== '', function ($query) use ($search): void {
@@ -77,14 +85,14 @@ class AdminDashboardController extends Controller
                         ->orWhereHas('classes', fn ($classQuery) => $classQuery->where('name', 'like', "%{$search}%"));
                 });
             })
-            ->latest()
+            ->orderBy($sortColumn, $sortDirection)
             ->get();
 
         $classes = ClassRoom::orderBy('name')->get();
 
         return view(
             'auth.admin.siswa.index',
-            compact('students', 'classes', 'search')
+            compact('students', 'classes', 'search', 'sort')
         );
     }
     public function siswaCreate()
@@ -274,6 +282,14 @@ public function siswaBulkDestroy(Request $request)
         $this->checkAdmin();
 
         $search = trim($request->query('search', ''));
+        $sort = $request->query('sort', 'latest');
+        $sortOptions = [
+            'name_asc' => ['name', 'asc'],
+            'name_desc' => ['name', 'desc'],
+            'latest' => ['created_at', 'desc'],
+            'oldest' => ['created_at', 'asc'],
+        ];
+        [$sortColumn, $sortDirection] = $sortOptions[$sort] ?? $sortOptions['latest'];
         $teachers = User::whereRaw("LOWER(role) = 'guru'")
             ->with('teacher.codeSubjects.subject')
             ->when($search !== '', function ($query) use ($search): void {
@@ -286,13 +302,13 @@ public function siswaBulkDestroy(Request $request)
                         });
                 });
             })
-            ->latest()
+            ->orderBy($sortColumn, $sortDirection)
             ->get();
 
         // Dibutuhkan oleh halaman Data Guru
         return view(
             'auth.admin.guru.index',
-            compact('teachers', 'search')
+            compact('teachers', 'search', 'sort')
         );
     }
 
@@ -1472,16 +1488,28 @@ public function jadwalBulkDestroy(Request $request)
             'Friday' => 'Jumat',
             'Saturday' => 'Sabtu',
         ];
+        $dayAliases = [
+            'minggu' => ['Minggu', 'Sunday'],
+            'senin' => ['Senin', 'Monday'],
+            'selasa' => ['Selasa', 'Tuesday'],
+            'rabu' => ['Rabu', 'Wednesday'],
+            'kamis' => ['Kamis', 'Thursday'],
+            'jumat' => ['Jumat', 'Friday'],
+            'sabtu' => ['Sabtu', 'Saturday'],
+        ];
 
         $now = now();
         $today = $now->toDateString();
-        $todayIndo = $dayMap[$now->format('l')] ?? $now->format('l');
 
         $filterDay = $request->query('day', 'all');
         $filterDate = $request->query('date');
         $filterClassId = $request->query('class_id', 'all');
         $filterStatus = $request->query('status', 'all');
         $search = trim($request->query('search', ''));
+        $perPage = 100;
+        $page = max(1, (int) $request->query('page', 1));
+        $filterDayValues = $dayAliases[strtolower(trim($filterDay))] ?? [$filterDay];
+        $filterDayLowerValues = array_map('strtolower', $filterDayValues);
 
         // Tanggal spesifik menjadi filter utama jika dipilih.
         if ($filterDate) {
@@ -1507,9 +1535,9 @@ public function jadwalBulkDestroy(Request $request)
             $sessionsQuery->whereDate('session_date', $filterDate);
         } elseif ($filterDay === 'today') {
             $sessionsQuery->whereDate('session_date', $today);
-        } elseif ($filterDay !== 'all') {
-            $sessionsQuery->whereHas('schedule', function ($q) use ($filterDay) {
-                $q->where('day', $filterDay);
+        } elseif ($filterDay !== 'all' && $filterDay !== 'today') {
+            $sessionsQuery->whereHas('schedule', function ($q) use ($filterDayLowerValues) {
+                $q->whereIn(DB::raw('LOWER(day)'), $filterDayLowerValues);
             });
         }
 
@@ -1531,67 +1559,97 @@ public function jadwalBulkDestroy(Request $request)
             });
         }
 
-        // Ambil sesi terbaru (maksimal 100 untuk menghemat memori VPS 1GB)
-        $sessions = $sessionsQuery->orderByDesc('session_date')
-            ->orderByDesc('start_time')
-            ->limit(100)
-            ->get();
+        // Tampilkan seluruh histori saat "Semua Hari" dipilih. Tampilan real-time
+        // tetap dibatasi agar refresh berkala tidak membebani VPS.
+        $sessionsQuery->orderByDesc('session_date')
+            ->orderByDesc('start_time');
+
+        if ($filterDay === 'today' && !$filterDate) {
+            $sessionsQuery->limit(100);
+        }
+
+        $sessions = $sessionsQuery->get();
 
         // 2. Ambil jadwal yang belum membuka sesi untuk mendeteksi guru yang belum hadir.
-        // Jika tanggal dipilih, jadwal pada tanggal tersebut juga harus ditampilkan
-        // meskipun tanggalnya sudah lewat.
-        $scheduleDate = $filterDate;
-        $scheduleDay = $todayIndo;
-        $scheduleDayEnglish = $now->format('l');
-        $scheduleComparisonTime = $now;
+        // Pada histori lengkap, buat satu entri untuk setiap tanggal agar jadwal yang
+        // terlewat tetap terlihat meskipun tidak pernah membuat ClassSession.
+        $scheduleEntries = [];
+        $scheduleDates = [];
 
         if ($filterDate) {
-            $scheduleDayEnglish = Carbon::parse($filterDate)->format('l');
+            $scheduleDates[] = $filterDate;
+        } elseif ($filterDay === 'all' || ($filterDay !== 'today' && $filterDay !== 'specific_date')) {
+            $firstSessionDate = ClassSession::query()->min('session_date')
+                ?? Schedule::query()->min('created_at');
+            $date = $firstSessionDate
+                ? Carbon::parse($firstSessionDate)->startOfDay()
+                : Carbon::parse($today)->startOfDay();
+            $lastDate = Carbon::parse($today)->startOfDay();
+
+            while ($date->lessThanOrEqualTo($lastDate)) {
+                $dateDayEnglish = $date->format('l');
+                $dateDay = $dayMap[$dateDayEnglish] ?? $dateDayEnglish;
+                if ($filterDay === 'all'
+                    || in_array(strtolower($dateDay), $filterDayLowerValues, true)
+                    || in_array(strtolower($dateDayEnglish), $filterDayLowerValues, true)) {
+                    $scheduleDates[] = $date->toDateString();
+                }
+                $date->addDay();
+            }
+        } elseif ($filterDay === 'today') {
+            $scheduleDates[] = $today;
+        }
+
+        $schedQuery = Schedule::with([
+            'classRoom',
+            'subject',
+            'teacher.user',
+        ])->where('is_active', true);
+
+        if ($filterClassId !== 'all') {
+            $schedQuery->where('class_id', $filterClassId);
+        }
+
+        if ($search !== '') {
+            $schedQuery->where(function ($q) use ($search) {
+                $q->whereHas('teacher.user', function ($uq) use ($search) {
+                    $uq->where('name', 'like', "%{$search}%");
+                })->orWhereHas('subject', function ($sq) use ($search) {
+                    $sq->where('name', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        $availableSchedules = $schedQuery->orderBy('start_time')->get();
+
+        foreach ($scheduleDates as $scheduleDate) {
+            $scheduleDayEnglish = Carbon::parse($scheduleDate)->format('l');
             $scheduleDay = $dayMap[$scheduleDayEnglish] ?? $scheduleDayEnglish;
             $scheduleComparisonTime = match (true) {
-                $filterDate < $today => Carbon::parse($filterDate . ' 23:59:59'),
-                $filterDate > $today => Carbon::parse($filterDate . ' 00:00:00'),
+                $scheduleDate < $today => Carbon::parse($scheduleDate . ' 23:59:59'),
+                $scheduleDate > $today => Carbon::parse($scheduleDate . ' 00:00:00'),
                 default => $now,
             };
-        } elseif ($filterDay === 'all' || $filterDay === 'today' || $filterDay === $todayIndo) {
-            $scheduleDate = $today;
-        }
+            $schedulesForDate = $availableSchedules->filter(function ($schedule) use ($scheduleDay, $scheduleDayEnglish) {
+                $scheduleDayValues = [
+                    strtolower($scheduleDay),
+                    strtolower($scheduleDayEnglish),
+                ];
 
-        $includeScheduleRows = $scheduleDate !== null;
-        $todaySchedules = collect();
-
-        if ($includeScheduleRows) {
-            $schedQuery = Schedule::with([
-                'classRoom',
-                'subject',
-                'teacher.user',
-            ])->where('is_active', true)->where(function ($q) use ($scheduleDay, $scheduleDayEnglish) {
-                $q->where('day', $scheduleDay)
-                    ->orWhere('day', $scheduleDayEnglish);
+                return in_array(strtolower($schedule->day), $scheduleDayValues, true);
             });
 
-            if ($filterClassId !== 'all') {
-                $schedQuery->where('class_id', $filterClassId);
-            }
-
-            if ($search !== '') {
-                $schedQuery->where(function ($q) use ($search) {
-                    $q->whereHas('teacher.user', function ($uq) use ($search) {
-                        $uq->where('name', 'like', "%{$search}%");
-                    })->orWhereHas('subject', function ($sq) use ($search) {
-                        $sq->where('name', 'like', "%{$search}%");
-                    });
-                });
-            }
-
-            $todaySchedules = $schedQuery->orderBy('start_time')->get();
+            $scheduleEntries[] = [
+                'date' => $scheduleDate,
+                'day' => $scheduleDay,
+                'comparison_time' => $scheduleComparisonTime,
+                'schedules' => $schedulesForDate,
+            ];
         }
 
-        // Mapping ID sesi hari ini
-        $scheduleSessionIds = $sessions->filter(function ($s) use ($scheduleDate) {
-            return $scheduleDate !== null
-                && Carbon::parse($s->session_date)->toDateString() === $scheduleDate;
-        })->pluck('schedule_id')->toArray();
+        $scheduleSessionKeys = $sessions->mapWithKeys(function ($session) {
+            return [$session->schedule_id . '_' . Carbon::parse($session->session_date)->toDateString() => true];
+        });
 
         $rows = [];
         $kpi = [
@@ -1698,14 +1756,19 @@ public function jadwalBulkDestroy(Request $request)
         }
 
         // Format baris dari jadwal yang BELUM dibuka / BELUM absen
-        if ($includeScheduleRows) {
-            $kpi['total_today'] = $scheduleDate === $today
-                ? $todaySchedules->count()
-                : $kpi['total_today'];
+        foreach ($scheduleEntries as $scheduleEntry) {
+            $scheduleDate = $scheduleEntry['date'];
+            $scheduleDay = $scheduleEntry['day'];
+            $scheduleComparisonTime = $scheduleEntry['comparison_time'];
 
-            foreach ($todaySchedules as $sched) {
+            if ($scheduleDate === $today) {
+                $kpi['total_today'] = count($scheduleEntry['schedules']);
+            }
+
+            foreach ($scheduleEntry['schedules'] as $sched) {
                 // Jika sudah ada sesi pada tanggal yang dipilih, abaikan karena sudah masuk di atas
-                if (in_array($sched->id, $scheduleSessionIds)) {
+                $scheduleSessionKey = $sched->id . '_' . $scheduleDate;
+                if ($scheduleSessionKeys->has($scheduleSessionKey)) {
                     continue;
                 }
 
@@ -1805,13 +1868,23 @@ public function jadwalBulkDestroy(Request $request)
             return strcmp($b['schedule_time'], $a['schedule_time']);
         });
 
+        $totalRows = count($rows);
+        $lastPage = max(1, (int) ceil($totalRows / $perPage));
+        $page = min($page, $lastPage);
+        $pagedRows = array_slice($rows, ($page - 1) * $perPage, $perPage);
+
         return response()->json([
             'success' => true,
             'timestamp' => now()->format('H:i:s'),
             'date_now' => now()->format('d/m/Y'),
             'kpi' => $kpi,
-            'total_rows' => count($rows),
-            'data' => $rows,
+            'total_rows' => $totalRows,
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'last_page' => $lastPage,
+            'has_previous_page' => $page > 1,
+            'has_next_page' => $page < $lastPage,
+            'data' => $pagedRows,
         ]);
     }
 

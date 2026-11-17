@@ -178,7 +178,8 @@
                                 <span
                                     class="px-3 py-1 rounded-full
                                            bg-blue-50 text-blue-700
-                                           text-sm font-semibold"
+                                           text-sm font-semibold
+                                           whitespace-nowrap"
                                 >
 
                                     {{ $class->students_count }} siswa

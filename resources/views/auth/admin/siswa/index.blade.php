@@ -60,6 +60,14 @@
         <input id="student-search" type="search" name="search" value="{{ $search }}"
                placeholder="Cari nama, NIS, email, atau kelas..."
                class="w-full sm:max-w-md rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+        <label for="student-sort" class="sr-only">Urutkan siswa</label>
+        <select id="student-sort" name="sort"
+                class="rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+            <option value="latest" @selected($sort === 'latest')>Terbaru</option>
+            <option value="oldest" @selected($sort === 'oldest')>Terlama</option>
+            <option value="name_asc" @selected($sort === 'name_asc')>Nama A-Z</option>
+            <option value="name_desc" @selected($sort === 'name_desc')>Nama Z-A</option>
+        </select>
         <button type="submit"
                 class="rounded-lg bg-gray-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900">
             🔍 Cari
@@ -174,6 +182,7 @@
                                                  bg-blue-50
                                                  text-blue-700
                                                  text-sm
+                                                 whitespace-nowrap
                                                  mr-1">
 
                                         {{ $class->name }}

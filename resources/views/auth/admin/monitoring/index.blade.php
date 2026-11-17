@@ -296,6 +296,19 @@
                 </tbody>
             </table>
         </div>
+
+        <div id="monitoring-pagination" class="hidden px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p id="pagination-info" class="text-xs text-slate-500"></p>
+            <div class="flex items-center gap-2">
+                <button id="previous-page-button" type="button" onclick="goToPage(currentPage - 1)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Sebelumnya
+                </button>
+                <span id="pagination-page" class="text-xs font-semibold text-slate-600"></span>
+                <button id="next-page-button" type="button" onclick="goToPage(currentPage + 1)" class="px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Berikutnya
+                </button>
+            </div>
+        </div>
     </div>
 
 </div>
@@ -336,6 +349,9 @@
     let isFetching = false;
     let currentData = [];
     let searchDebounceTimeout = null;
+    let currentPage = 1;
+    let lastPage = 1;
+    let fetchQueued = false;
 
     const dataUrl = "{{ route('admin.monitoring.data') }}";
 
@@ -424,11 +440,13 @@
     function debounceSearch() {
         clearTimeout(searchDebounceTimeout);
         searchDebounceTimeout = setTimeout(function() {
+            currentPage = 1;
             fetchMonitoringData();
         }, 350);
     }
 
     function changeDayFilter(shouldFetch = true) {
+        currentPage = 1;
         const daySelect = document.getElementById('filter-day');
         const dateWrapper = document.getElementById('specific-date-wrapper');
         const dateInput = document.getElementById('filter-date');
@@ -452,12 +470,16 @@
     }
 
     function applyFilters() {
+        currentPage = 1;
         fetchMonitoringData();
     }
 
     // Fetch lightweight JSON data (low memory overhead for 1GB VPS)
     function fetchMonitoringData(callback) {
-        if (isFetching) return;
+        if (isFetching) {
+            fetchQueued = true;
+            return;
+        }
         isFetching = true;
 
         const selectedDay = document.getElementById('filter-day').value;
@@ -474,7 +496,8 @@
             date: date,
             class_id: classId,
             status: status,
-            search: search
+            search: search,
+            page: currentPage
         });
 
         fetch(`${dataUrl}?${params.toString()}`, {
@@ -487,10 +510,13 @@
         .then(res => {
             if (res.success) {
                 currentData = res.data;
+                currentPage = res.current_page ?? 1;
+                lastPage = res.last_page ?? 1;
                 renderKPIs(res.kpi);
                 renderTable(res.data);
                 document.getElementById('rows-count-badge').innerText = `${res.total_rows} data`;
                 document.getElementById('last-sync-time').innerText = `Terakhir sync: ${res.timestamp}`;
+                renderPagination(res);
             }
         })
         .catch(err => {
@@ -501,7 +527,38 @@
             if (typeof callback === 'function') {
                 callback();
             }
+            if (fetchQueued) {
+                fetchQueued = false;
+                fetchMonitoringData();
+            }
         });
+    }
+
+    function goToPage(page) {
+        if (page < 1 || page > lastPage || page === currentPage) return;
+        currentPage = page;
+        fetchMonitoringData();
+    }
+
+    function renderPagination(pagination) {
+        const container = document.getElementById('monitoring-pagination');
+        const info = document.getElementById('pagination-info');
+        const pageLabel = document.getElementById('pagination-page');
+        const previousButton = document.getElementById('previous-page-button');
+        const nextButton = document.getElementById('next-page-button');
+        const totalRows = pagination.total_rows ?? 0;
+        const perPage = pagination.per_page ?? 100;
+        const firstRow = totalRows === 0 ? 0 : ((pagination.current_page - 1) * perPage) + 1;
+        const lastRow = Math.min(pagination.current_page * perPage, totalRows);
+
+        container.classList.toggle('hidden', pagination.last_page <= 1);
+        container.classList.toggle('flex', pagination.last_page > 1);
+        info.innerText = totalRows > 0
+            ? `Menampilkan ${firstRow}-${lastRow} dari ${totalRows} data`
+            : 'Tidak ada data';
+        pageLabel.innerText = `Halaman ${pagination.current_page} / ${pagination.last_page}`;
+        previousButton.disabled = !pagination.has_previous_page;
+        nextButton.disabled = !pagination.has_next_page;
     }
 
     function renderKPIs(kpi) {
