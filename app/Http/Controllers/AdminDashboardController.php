@@ -1580,10 +1580,16 @@ public function jadwalBulkDestroy(Request $request)
         if ($filterDate) {
             $scheduleDates[] = $filterDate;
         } elseif ($filterDay === 'all' || ($filterDay !== 'today' && $filterDay !== 'specific_date')) {
-            $firstSessionDate = ClassSession::query()->min('session_date')
-                ?? Schedule::query()->min('created_at');
-            $date = $firstSessionDate
-                ? Carbon::parse($firstSessionDate)->startOfDay()
+            $historyStartDates = array_filter([
+                ClassSession::query()->min('session_date'),
+                Schedule::query()->min('created_at'),
+            ]);
+            $historyStartDate = collect($historyStartDates)
+                ->map(fn ($date) => Carbon::parse($date))
+                ->sortBy(fn (Carbon $date) => $date->getTimestamp())
+                ->first();
+            $date = $historyStartDate
+                ? $historyStartDate->copy()->startOfDay()
                 : Carbon::parse($today)->startOfDay();
             $lastDate = Carbon::parse($today)->startOfDay();
 
