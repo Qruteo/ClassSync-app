@@ -1,6 +1,7 @@
 @extends('layouts.teacher')
 
 @section('title', 'Dashboard | ClassSync')
+@section('page-title', 'Dashboard Guru')
 
 @section('content')
 

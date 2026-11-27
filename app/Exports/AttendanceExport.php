@@ -9,9 +9,9 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 
 class AttendanceExport implements FromCollection, WithHeadings
 {
-    protected $classSessionId;
+    protected int $classSessionId;
 
-    public function __construct($classSessionId)
+    public function __construct(int $classSessionId)
     {
         $this->classSessionId = $classSessionId;
     }

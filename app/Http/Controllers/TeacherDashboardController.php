@@ -63,12 +63,7 @@ class TeacherDashboardController extends Controller
         ->get();
 
         // Session yang sedang berlangsung
-        $currentSession = ClassSession::with([
-            'schedule.classRoom.students',
-            'schedule.subject',
-            'teacher',
-            'attendances'
-        ])
+        $currentSession = ClassSession::query()
         ->where('teacher_id', $teacher->id)
         ->whereDate('session_date', now()->toDateString())
         ->where('status', 'ongoing')
@@ -78,9 +73,8 @@ class TeacherDashboardController extends Controller
 
         // Sesi-sesi terbaru milik guru
         $recentSessions = ClassSession::with([
-            'schedule.classRoom.students',
+            'schedule.classRoom',
             'schedule.subject',
-            'attendances'
         ])
         ->where('teacher_id', $teacher->id)
         ->latest('created_at')
@@ -225,16 +219,6 @@ class TeacherDashboardController extends Controller
         }
 
         $filters = $this->validatedSessionFilters($request);
-        $allSessions = ClassSession::with([
-            'schedule.classRoom.students',
-            'schedule.subject',
-            'attendances'
-        ])
-        ->where('teacher_id', $teacher->id)
-        ->latest('session_date')
-        ->latest('start_time')
-        ->get();
-
         $sessions = $this->applySessionFilters(
             ClassSession::with([
                 'schedule.classRoom.students',
@@ -297,7 +281,6 @@ class TeacherDashboardController extends Controller
 
         return view('teacher.attendance', compact(
             'sessions',
-            'allSessions',
             'classes',
             'subjects',
             'filters',

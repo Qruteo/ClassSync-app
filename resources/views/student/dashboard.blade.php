@@ -155,7 +155,7 @@
                                     </div>
                                 </div>
                             @else
-                                <form method="POST" action="{{ route('student.attendance.store', $session) }}">
+                                <form method="POST" action="{{ URL::temporarySignedRoute('student.attendance.store', $session->expires_at, ['classSession' => $session]) }}">
                                     @csrf
                                     <button type="submit"
                                             class="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-sm shadow-blue-500/20 transition active:scale-[0.98]">
@@ -193,18 +193,18 @@
 
         <div class="p-6">
             @forelse($todaysSchedules as $sched)
-                <div class="flex items-center justify-between p-4 mb-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <div class="flex items-center gap-4">
+                <div class="flex flex-col gap-3 p-4 mb-3 rounded-xl bg-slate-50 border border-slate-200 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 items-center gap-4">
                         <div class="text-center min-w-[75px] py-1 px-2.5 rounded-lg bg-blue-100 text-blue-800 font-bold text-xs">
                             {{ \Carbon\Carbon::parse($sched->start_time)->format('H:i') }}
                             <span class="block text-[10px] font-normal text-blue-600">s/d {{ \Carbon\Carbon::parse($sched->end_time)->format('H:i') }}</span>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <h4 class="font-bold text-sm text-slate-900">{{ $sched->subject?->name ?? 'Mata Pelajaran' }}</h4>
                             <p class="text-xs text-slate-500">Guru: {{ $sched->teacher?->user?->name ?? '-' }}</p>
                         </div>
                     </div>
-                    <span class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700">
+                    <span class="self-start whitespace-nowrap text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700 sm:self-auto">
                         {{ $sched->classRoom?->room ?? 'Ruang Kelas' }}
                     </span>
                 </div>

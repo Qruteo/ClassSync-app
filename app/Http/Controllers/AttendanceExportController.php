@@ -46,7 +46,7 @@ class AttendanceExportController extends Controller
         $fileName = "attendance_{$className}_{$subjectName}_{$date}.xlsx";
 
         return Excel::download(
-            new AttendanceExport($classSession),
+            new AttendanceExport($classSession->getKey()),
             $fileName
         );
     }

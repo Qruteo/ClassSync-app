@@ -480,6 +480,37 @@
                 });
         };*/
 
+        // Pastikan library tersedia sebelum membuat instance scanner.
+        if (typeof Html5Qrcode === 'undefined') {
+            setStatus('Library QR Scanner gagal dimuat. Periksa koneksi internet.', 'error');
+            return;
+        }
+
+        function cameraErrorMessage(error) {
+            const name = error && error.name ? error.name : '';
+            const message = String(error && (error.message || error) || '').toLowerCase();
+
+            if (
+                name === 'NotAllowedError' ||
+                name === 'PermissionDeniedError' ||
+                message.includes('permission denied') ||
+                message.includes('notallowederror')
+            ) {
+                return 'Izin kamera ditolak. Aktifkan izin kamera pada pengaturan browser.';
+            }
+
+            if (
+                name === 'NotFoundError' ||
+                name === 'DevicesNotFoundError' ||
+                message.includes('not found') ||
+                message.includes('no camera')
+            ) {
+                return 'Kamera tidak ditemukan. Hubungkan atau aktifkan kamera.';
+            }
+
+            return 'Kamera tidak dapat diakses. Periksa koneksi kamera dan izin browser.';
+        }
+
         // Inisialisasi scanner
         window.html5QrCode = new Html5Qrcode("reader");
 
@@ -501,11 +532,6 @@
         }
 
         // Cek perangkat kamera
-        if (typeof Html5Qrcode === 'undefined') {
-            setStatus('Library QR Scanner gagal dimuat. Periksa koneksi internet.', 'error');
-            return;
-        }
-
         Html5Qrcode.getCameras()
             .then(function (devices) {
                 if (!devices || devices.length === 0) {
@@ -520,7 +546,7 @@
                         })
                         .catch(function(err) {
                             console.error('Camera fallback error:', err);
-                            setStatus('Kamera tidak ditemukan. Pastikan izin kamera telah diberikan.', 'error');
+                            setStatus(cameraErrorMessage(err), 'error');
                         });
                     return;
                 }
@@ -552,7 +578,7 @@
                             })
                             .catch(function(err2) {
                                 console.error('Final camera start error:', err2);
-                                setStatus('Kamera tidak dapat digunakan. Pastikan izin kamera aktif pada browser.', 'error');
+                                setStatus(cameraErrorMessage(err2), 'error');
                             });
                     });
             })
@@ -567,7 +593,7 @@
                     })
                     .catch(function(err) {
                         console.error('Direct access error:', err);
-                        setStatus('Tidak dapat mengakses kamera. Pastikan izin kamera diizinkan di pengaturan browser.', 'error');
+                        setStatus(cameraErrorMessage(err), 'error');
                     });
             });
     });

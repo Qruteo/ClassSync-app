@@ -6,6 +6,7 @@ use App\Models\ClassRoom;
 use App\Models\Schedule;
 use App\Models\ClassSession;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -260,28 +261,39 @@ class TeacherScanController extends Controller
         // 5. BUAT SESSION BARU (DENGAN LOCK DATABASE)
         // =================================================
 
-        $classSession = DB::transaction(function () use ($schedule, $teacher, $today, $now, $endTime) {
-            // Double check di dalam transaksi untuk mencegah race condition
-            $locked = ClassSession::where('schedule_id', $schedule->id)
-                ->where('teacher_id', $teacher->id)
+        try {
+            $classSession = DB::transaction(function () use ($schedule, $teacher, $today, $now, $endTime) {
+                // Double check di dalam transaksi untuk mencegah race condition
+                $locked = ClassSession::where('schedule_id', $schedule->id)
+                    ->where('teacher_id', $teacher->id)
+                    ->whereDate('session_date', $today)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($locked) {
+                    return $locked;
+                }
+
+                return ClassSession::create([
+                    'schedule_id' => $schedule->id,
+                    'teacher_id' => $teacher->id,
+                    'session_date' => $today,
+                    'start_time' => $now,
+                    'end_time' => null,
+                    'expires_at' => $endTime,
+                    'status' => 'ongoing',
+                ]);
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            // The unique schedule/date key resolves simultaneous first scans.
+            $classSession = ClassSession::where('schedule_id', $schedule->id)
                 ->whereDate('session_date', $today)
-                ->lockForUpdate()
                 ->first();
 
-            if ($locked) {
-                return $locked;
+            if (! $classSession) {
+                throw $exception;
             }
-
-            return ClassSession::create([
-                'schedule_id' => $schedule->id,
-                'teacher_id' => $teacher->id,
-                'session_date' => $today,
-                'start_time' => $now,
-                'end_time' => null,
-                'expires_at' => $endTime,
-                'status' => 'ongoing',
-            ]);
-        });
+        }
 
 
         // Jika sesi yang diperoleh ternyata sudah completed (dari race request)

@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\ClassSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class TeacherSessionController extends Controller
 {
@@ -179,27 +180,29 @@ class TeacherSessionController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $students = $classSession->schedule->classRoom->students()->get();
-        foreach ($students as $student) {
-            Attendance::firstOrCreate(
-                [
-                    'class_session_id' => $classSession->id,
-                    'student_id' => $student->id,
-                ],
-                [
-                    'status' => 'hadir',
-                    'attendance_time' => now(),
-                ]
-            );
-        }
+        DB::transaction(function () use ($classSession, $validated): void {
+            $students = $classSession->schedule->classRoom->students()->get();
+            foreach ($students as $student) {
+                Attendance::firstOrCreate(
+                    [
+                        'class_session_id' => $classSession->id,
+                        'student_id' => $student->id,
+                    ],
+                    [
+                        'status' => 'hadir',
+                        'attendance_time' => now(),
+                    ]
+                );
+            }
 
-        // Submit session: update end_time ke waktu submit saat ini (now())
-        $classSession->update([
-            'material' => $validated['material'],
-            'notes' => $validated['notes'] ?? null,
-            'end_time' => now(),
-            'status' => 'completed',
-        ]);
+            // Preserve existing marking behavior; make records and completion atomic.
+            $classSession->update([
+                'material' => $validated['material'],
+                'notes' => $validated['notes'] ?? null,
+                'end_time' => now(),
+                'status' => 'completed',
+            ]);
+        });
 
         return redirect()
             ->route('teacher.sessions')

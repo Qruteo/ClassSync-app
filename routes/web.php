@@ -253,6 +253,8 @@ Route::middleware(['auth', 'role:siswa'])
     ->group(function () {
 
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
-        Route::post('/session/{classSession}/attendance', [StudentAttendanceController::class, 'store'])->name('attendance.store');
+        Route::post('/session/{classSession}/attendance', [StudentAttendanceController::class, 'store'])
+            ->middleware('signed')
+            ->name('attendance.store');
 
     });

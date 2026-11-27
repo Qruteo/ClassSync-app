@@ -8,11 +8,11 @@
 
     <div class="mb-6">
 
-        <h2 class="text-2xl font-bold text-gray-900">
+        <h2 class="text-2xl font-bold text-slate-900">
             Edit Kelas
         </h2>
 
-        <p class="text-gray-500 mt-1">
+        <p class="text-slate-500 mt-1">
             Perbarui informasi kelas.
         </p>
 
@@ -21,8 +21,7 @@
 
     @if ($errors->any())
 
-        <div class="mb-6 bg-red-50 border border-red-200
-                    text-red-700 rounded-lg p-4">
+        <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
 
             <ul class="list-disc list-inside text-sm">
 
@@ -39,8 +38,7 @@
     @endif
 
 
-    <div class="bg-white rounded-xl shadow-sm
-                border border-gray-100 p-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
 
         <form id="edit-record-form" method="POST"
               action="{{ route('admin.kelas.update', $class) }}">
@@ -51,7 +49,7 @@
             <div>
 
                 <label for="name"
-                       class="block text-sm font-medium text-gray-700 mb-2">
+                       class="block text-sm font-medium text-slate-700 mb-2">
 
                     Nama Kelas
 
@@ -63,9 +61,7 @@
                     id="name"
                     value="{{ old('name', $class->name) }}"
                     required
-                    class="w-full rounded-lg border-gray-300
-                           focus:border-blue-500
-                           focus:ring-blue-500">
+                    class="w-full rounded-lg border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500">
 
             </div>
 
@@ -73,9 +69,8 @@
             <div class="flex justify-end gap-3 mt-6">
 
                 <a href="{{ route('admin.kelas') }}"
-                   class="px-5 py-2.5 rounded-lg
-                          bg-gray-200 text-gray-700
-                          hover:bg-gray-300">
+                   class="px-5 py-2.5 rounded-lg border border-slate-300
+                          bg-white text-slate-700 transition hover:bg-slate-50">
 
                     Batal
 
@@ -83,9 +78,8 @@
 
 
                 <button type="submit"
-                        class="px-5 py-2.5 rounded-lg
-                               bg-blue-600 text-white
-                               hover:bg-blue-700">
+                        class="px-5 py-2.5 rounded-lg bg-blue-600
+                               font-semibold text-white transition hover:bg-blue-700">
 
                     Update Kelas
 
@@ -93,7 +87,7 @@
 
                 <button type="button" id="open-delete-confirmation"
                         form="delete-class-form"
-                        class="px-5 py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700"
+                        class="px-5 py-2.5 rounded-lg bg-red-600 font-semibold text-white transition hover:bg-red-700"
                         >
                     Hapus Kelas
                 </button>

@@ -961,6 +961,7 @@ public function jadwalStore(Request $request)
     ]);
 
     $this->ensureTeacherSubjectPair($validated['teacher_id'], $validated['subject_id']);
+    $this->ensureScheduleDoesNotOverlap($validated);
 
     Schedule::create($validated);
 
@@ -1044,12 +1045,44 @@ public function jadwalUpdate(
     ]);
 
     $this->ensureTeacherSubjectPair($validated['teacher_id'], $validated['subject_id']);
+    $this->ensureScheduleDoesNotOverlap($validated, $schedule);
 
     $schedule->update($validated);
 
     return redirect()
         ->route('admin.jadwal')
         ->with('success', 'Jadwal berhasil diperbarui.');
+}
+
+private function ensureScheduleDoesNotOverlap(array $validated, ?Schedule $scheduleToIgnore = null): void
+{
+    $startTime = $validated['start_time'] . ':00';
+    $endTime = $validated['end_time'] . ':00';
+
+    $query = Schedule::query()
+        ->where('day', $validated['day'])
+        ->where(function ($query) use ($validated): void {
+            $query->where('teacher_id', $validated['teacher_id'])
+                ->orWhere('class_id', $validated['class_id']);
+        });
+
+    if ($scheduleToIgnore !== null) {
+        $query->where('id', '!=', $scheduleToIgnore->getKey());
+    }
+
+    $overlaps = $query->get(['start_time', 'end_time'])
+        ->contains(function (Schedule $existingSchedule) use ($startTime, $endTime): bool {
+            $existingStart = Carbon::parse($existingSchedule->start_time)->format('H:i:s');
+            $existingEnd = Carbon::parse($existingSchedule->end_time)->format('H:i:s');
+
+            return $existingStart < $endTime && $existingEnd > $startTime;
+        });
+
+    if ($overlaps) {
+        throw ValidationException::withMessages([
+            'start_time' => 'Jadwal bertumpang tindih dengan jadwal lain untuk guru atau kelas yang sama.',
+        ]);
+    }
 }
 
 private function scheduleTeacherOptions()
