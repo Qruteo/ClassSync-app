@@ -14,6 +14,15 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    @php
+        $currentUser = auth()->user();
+        $currentSchool = $currentUser && method_exists($currentUser, 'school')
+            ? $currentUser->school
+            : null;
+        $schoolName = data_get($currentSchool, 'name');
+        $schoolLogo = data_get($currentSchool, 'logo_url');
+    @endphp
+
     <style>
 
         body {
@@ -178,7 +187,7 @@
             class="h-16 bg-white
                    border-b border-slate-200
                    flex items-center justify-between
-                   px-6 lg:px-8 sticky top-0 z-30 shadow-sm shrink-0">
+                   px-4 sm:px-6 lg:px-8 sticky top-0 z-30 shadow-sm shrink-0">
 
 
             <div class="flex items-center gap-4">
@@ -195,9 +204,21 @@
                 </button>
 
                 <!-- PAGE TITLE -->
-                <span class="text-sm font-semibold text-slate-700">
-                    @yield('page-title', 'Dashboard')
-                </span>
+                <div class="min-w-0">
+                    <span class="block truncate text-sm font-semibold text-slate-700">
+                        @yield('page-title', 'Dashboard')
+                    </span>
+                    @if($schoolName)
+                        <div class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500">
+                            @if($schoolLogo)
+                                <img src="{{ $schoolLogo }}" alt="" class="h-4 w-4 rounded object-cover">
+                            @else
+                                <span aria-hidden="true">🏫</span>
+                            @endif
+                            <span class="max-w-32 truncate">{{ $schoolName }}</span>
+                        </div>
+                    @endif
+                </div>
 
             </div>
 
@@ -221,7 +242,7 @@
 
         <!-- ================= CONTENT ================= -->
 
-        <main class="p-6 lg:p-8 flex-1">
+        <main class="p-4 sm:p-6 lg:p-8 flex-1">
 
             @yield('content')
 

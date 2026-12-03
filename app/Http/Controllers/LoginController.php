@@ -23,7 +23,7 @@ class LoginController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'role' => ['required', 'in:admin,guru,siswa'],
+            'role' => ['required', 'in:admin,superadmin,guru,siswa'],
             'email' => ['required', 'email'],
             'password' => ['required'],
         ], [
@@ -51,6 +51,11 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         $user = Auth::user();
+
+        if ($user->role === 'superadmin') {
+            return redirect()->route('superadmin.dashboard')
+                ->with('success', 'Login superadmin berhasil.');
+        }
 
         if ($user->role === 'admin') {
             return redirect()->route('admin.dashboard')

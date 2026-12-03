@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
 
 use App\Models\Attendance;
@@ -26,9 +29,34 @@ class AdminDashboardController extends Controller
      */
     private function checkAdmin()
     {
-        if (!Auth::check() || strtolower(Auth::user()->role) !== 'admin') {
+        if (!Auth::check() || !in_array(strtolower(Auth::user()->role), ['admin', 'superadmin'], true)) {
             abort(403);
         }
+    }
+
+    private function tenantScopedExists(string $table): Exists
+    {
+        $rule = Rule::exists($table, 'id');
+        $user = Auth::user();
+
+        if (! $user || in_array(strtolower((string) $user->role), ['superadmin', 'super_admin'], true)) {
+            return $rule;
+        }
+
+        $schoolId = $user->getAttribute('school_id');
+
+        return $rule->where(function (QueryBuilder $query) use ($table, $schoolId): void {
+            if ($table === 'teachers') {
+                $query->whereIn(
+                    'user_id',
+                    DB::table('users')->select('id')->where('school_id', $schoolId)
+                );
+
+                return;
+            }
+
+            $query->where('school_id', $schoolId);
+        });
     }
 
     /*
@@ -134,7 +162,7 @@ public function siswaStore(Request $request)
 
         'class_id' => [
             'nullable',
-            'exists:classes,id',
+            $this->tenantScopedExists('classes'),
         ],
     ]);
 
@@ -212,7 +240,7 @@ public function siswaUpdate(Request $request, User $student)
 
         'class_id' => [
             'nullable',
-            'exists:classes,id',
+            $this->tenantScopedExists('classes'),
         ],
     ]);
 
@@ -621,7 +649,7 @@ public function siswaBulkDestroy(Request $request)
 
         $validated = $request->validate([
             'selected_ids' => ['required', 'array', 'min:1'],
-            'selected_ids.*' => ['integer', 'exists:classes,id'],
+            'selected_ids.*' => ['integer', $this->tenantScopedExists('classes')],
         ]);
 
         ClassRoom::whereIn('id', $validated['selected_ids'])->delete();
@@ -834,8 +862,8 @@ public function jadwal(Request $request)
     $filters = $request->validate([
         'search' => ['nullable', 'string', 'max:100'],
         'day' => ['nullable', 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu'],
-        'class_id' => ['nullable', 'integer', 'exists:classes,id'],
-        'teacher_id' => ['nullable', 'integer', 'exists:teachers,id'],
+        'class_id' => ['nullable', 'integer', $this->tenantScopedExists('classes')],
+        'teacher_id' => ['nullable', 'integer', $this->tenantScopedExists('teachers')],
         'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
     ]);
 
@@ -931,7 +959,7 @@ public function jadwalStore(Request $request)
         'teacher_id' => [
             'required',
             'integer',
-            'exists:teachers,id',
+            $this->tenantScopedExists('teachers'),
         ],
 
         'subject_id' => ['required', 'integer', 'exists:subjects,id'],
@@ -939,7 +967,7 @@ public function jadwalStore(Request $request)
         'class_id' => [
             'required',
             'integer',
-            'exists:classes,id',
+            $this->tenantScopedExists('classes'),
         ],
 
         'day' => [
@@ -1015,7 +1043,7 @@ public function jadwalUpdate(
         'teacher_id' => [
             'required',
             'integer',
-            'exists:teachers,id',
+            $this->tenantScopedExists('teachers'),
         ],
 
         'subject_id' => ['required', 'integer', 'exists:subjects,id'],
@@ -1023,7 +1051,7 @@ public function jadwalUpdate(
         'class_id' => [
             'required',
             'integer',
-            'exists:classes,id',
+            $this->tenantScopedExists('classes'),
         ],
 
         'day' => [

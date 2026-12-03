@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminExportController;
 use App\Http\Controllers\AdminImportController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\SuperAdminDashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\TeacherDashboardController;
@@ -36,17 +37,21 @@ Route::get('/', function () {
 
 Route::get('/dashboard', function () {
     $user = auth()->user();
-    if (!$user) {
-        return redirect()->route('login');
-    }
-    if (strtolower($user->role) === 'admin') {
-        return redirect()->route('admin.dashboard');
-    }
-    if (strtolower($user->role) === 'guru') {
-        return redirect()->route('teacher.dashboard');
-    }
-    return redirect()->route('student.dashboard');
+    return match (strtolower((string) $user->role)) {
+        'admin' => redirect()->route('admin.dashboard'),
+        'superadmin' => redirect()->route('superadmin.dashboard'),
+        'guru' => redirect()->route('teacher.dashboard'),
+        'siswa' => redirect()->route('student.dashboard'),
+        default => redirect()->route('login'),
+    };
 })->middleware(['auth'])->name('dashboard');
+
+Route::middleware(['auth', 'role:superadmin'])
+    ->prefix('superadmin')
+    ->name('superadmin.')
+    ->group(function () {
+        Route::get('/dashboard', [SuperAdminDashboardController::class, 'index'])->name('dashboard');
+    });
 
 
 /*
@@ -101,7 +106,7 @@ Route::middleware(['auth'])->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'role:admin'])
+Route::middleware(['auth', 'role:admin,superadmin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -254,7 +259,7 @@ Route::middleware(['auth', 'role:siswa'])
 
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         Route::post('/session/{classSession}/attendance', [StudentAttendanceController::class, 'store'])
-            ->middleware('signed')
+            ->middleware(['signed', 'throttle:10,1'])
             ->name('attendance.store');
 
     });

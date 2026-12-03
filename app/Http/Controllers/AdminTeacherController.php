@@ -229,7 +229,7 @@ class AdminTeacherController extends Controller
      */
     private function checkAdmin(): void
     {
-        if (!auth()->check() || strtolower(auth()->user()->role) !== 'admin') {
+        if (!auth()->check() || !in_array(strtolower(auth()->user()->role), ['admin', 'superadmin'], true)) {
             abort(403);
         }
     }

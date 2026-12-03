@@ -247,7 +247,7 @@ class AdminStudentController extends Controller
             abort(403);
         }
 
-        if (strtolower(auth()->user()->role) !== 'admin') {
+        if (!in_array(strtolower(auth()->user()->role), ['admin', 'superadmin'], true)) {
             abort(403);
         }
     }

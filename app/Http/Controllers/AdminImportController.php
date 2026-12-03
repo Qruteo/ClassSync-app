@@ -19,7 +19,7 @@ class AdminImportController extends Controller
 
     private function checkAdmin()
     {
-        if (!Auth::check() || strtolower(Auth::user()->role) !== 'admin') {
+        if (!Auth::check() || !in_array(strtolower(Auth::user()->role), ['admin', 'superadmin'], true)) {
             abort(403);
         }
     }

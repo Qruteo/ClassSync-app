@@ -12,6 +12,15 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    @php
+        $currentUser = auth()->user();
+        $currentSchool = $currentUser && method_exists($currentUser, 'school')
+            ? $currentUser->school
+            : null;
+        $schoolName = data_get($currentSchool, 'name');
+        $schoolLogo = data_get($currentSchool, 'logo_url');
+    @endphp
+
     <style>
         body {
             font-family: Inter, ui-sans-serif, system-ui, sans-serif;
@@ -212,6 +221,16 @@
                     <p class="text-xs text-slate-500 hidden sm:block">
                         Kelola sistem ClassSync
                     </p>
+                    @if($schoolName)
+                        <div class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500">
+                            @if($schoolLogo)
+                                <img src="{{ $schoolLogo }}" alt="" class="h-4 w-4 rounded object-cover">
+                            @else
+                                <span aria-hidden="true">🏫</span>
+                            @endif
+                            <span class="max-w-32 truncate">{{ $schoolName }}</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -222,7 +241,7 @@
                         {{ Auth::user()->name ?? 'Admin' }}
                     </p>
                     <p class="text-xs text-blue-600 font-medium">
-                        Administrator
+                        {{ strtolower(Auth::user()->role ?? '') === 'superadmin' ? 'Superadmin' : 'Administrator' }}
                     </p>
                 </div>
 

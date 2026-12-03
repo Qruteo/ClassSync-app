@@ -136,7 +136,7 @@
 
         .role-container {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 11px;
             margin-bottom: 21px;
         }
@@ -152,7 +152,7 @@
         }
 
         .role-box {
-            height: 82px;
+            min-height: 82px;
             border: 1px solid #d1d5db;
             border-radius: 11px;
 
@@ -168,6 +168,11 @@
 
         .role-box:hover {
             background: #f1f5f9;
+        }
+
+        .role-option input:focus-visible + .role-box {
+            outline: 3px solid #93c5fd;
+            outline-offset: 2px;
         }
 
         .role-option input:checked + .role-box {
@@ -325,7 +330,8 @@
             }
 
             .role-box {
-                height: 78px;
+                min-height: 78px;
+                padding: 8px 4px;
             }
         }
     </style>
@@ -394,6 +400,21 @@
                 <div class="role-box">
                     <div class="role-icon">🛡️</div>
                     <div class="role-name">Admin</div>
+                </div>
+            </label>
+
+            {{-- SUPERADMIN --}}
+            <label class="role-option">
+                <input
+                    type="radio"
+                    name="role"
+                    value="superadmin"
+                    {{ old('role') === 'superadmin' ? 'checked' : '' }}
+                >
+
+                <div class="role-box">
+                    <div class="role-icon" aria-hidden="true">🌐</div>
+                    <div class="role-name">Superadmin</div>
                 </div>
             </label>
 
@@ -496,7 +517,7 @@
                     <span>Ingat saya</span>
                 </label>
 
-                <a href="#" class="forgot-password">
+                <a href="{{ route('password.request') }}" class="forgot-password">
                     Lupa password?
                 </a>
 

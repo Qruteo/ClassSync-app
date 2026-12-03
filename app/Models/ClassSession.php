@@ -2,12 +2,32 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class ClassSession extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('school', function (Builder $query): void {
+            $user = Auth::user();
+
+            if (! $user || in_array(
+                strtolower((string) $user->getAttribute('role')),
+                ['superadmin', 'super_admin'],
+                true
+            )) {
+                return;
+            }
+
+            $query->whereHas('schedule')
+                ->whereHas('teacher.user');
+        });
+    }
 
     protected $table = 'class_sessions';
 

@@ -9,6 +9,15 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    @php
+        $currentUser = auth()->user();
+        $currentSchool = $currentUser && method_exists($currentUser, 'school')
+            ? $currentUser->school
+            : null;
+        $schoolName = data_get($currentSchool, 'name');
+        $schoolLogo = data_get($currentSchool, 'logo_url');
+    @endphp
+
     <style>
         body {
             font-family: Inter, ui-sans-serif, system-ui, sans-serif;
@@ -121,15 +130,28 @@
     <div class="flex-1 flex flex-col min-w-0">
 
         {{-- TOPBAR --}}
-        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 sticky top-0 z-30 shrink-0">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-6 sticky top-0 z-30 shrink-0">
             <div class="flex items-center gap-3">
                 <button onclick="toggleSidebar()"
+                        aria-label="Buka atau tutup menu"
                         class="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
                     ☰
                 </button>
-                <span class="text-sm font-semibold text-slate-500">
-                    @yield('page-title', 'Dashboard')
-                </span>
+                <div class="min-w-0">
+                    <span class="block truncate text-sm font-semibold text-slate-500">
+                        @yield('page-title', 'Dashboard')
+                    </span>
+                    @if($schoolName)
+                        <div class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500">
+                            @if($schoolLogo)
+                                <img src="{{ $schoolLogo }}" alt="" class="h-4 w-4 rounded object-cover">
+                            @else
+                                <span aria-hidden="true">🏫</span>
+                            @endif
+                            <span class="max-w-32 truncate">{{ $schoolName }}</span>
+                        </div>
+                    @endif
+                </div>
             </div>
             <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -138,7 +160,7 @@
         </header>
 
         {{-- CONTENT --}}
-        <main class="flex-1 p-6 lg:p-8">
+        <main class="flex-1 p-4 sm:p-6 lg:p-8">
             @yield('content')
         </main>
 
